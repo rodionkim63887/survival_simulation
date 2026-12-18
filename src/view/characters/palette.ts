@@ -287,9 +287,53 @@ function makiMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, 
   return 0
 }
 
+// Kazuki's portrait uses violet-black hair, whereas the small sprites use
+// dark brown. Keep the blue irises, lens rims, book and staff undyed.
+// The ears and round spectacles overlap the brown hair tones. Each cell
+// gives the left edge of the ear, the brow line and the base of the head.
+// Coordinates on the two kneeling drawings are relative to the lowered head.
+// prettier-ignore
+const kazukiHead = [
+  [109,54,81], [110,54,81], [109,54,81], [90,53,82], [100,53,83], [130,54,83],
+  [106,60,89], [78,69,92], [109,59,88], [180,0,80], [180,0,79], [136,55,80],
+  [90,53,82], [90,53,82], [109,59,88], [139,65,85], [143,65,86], [141,65,86],
+  [113,54,81], [119,59,87], [100,53,83], [119,57,81], [104,54,83], [103,54,83],
+  [117,57,81], [105,54,83], [107,54,83],
+]
+function kazukiMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  const gold = g - b > 24 && g - b > (r - g) * 0.76 && r - g > 21 && b < 144
+  if (sheet === 'face') {
+    if (y >= 430) {
+      if (y > 557 && x > 182 && x < 324) return 0
+      return gold ? -1 : 0
+    }
+    return b > g && r > g && r < 192 ? 1 : 0
+  }
+  const locks = r < 177 && r > g && g - b <= (r - g) * 0.73
+  if (sheet === 'rest') {
+    if (y > 47 && y < 91 && gold && b < 110) return -1
+    if (x > 45 && x < 91 && y > 63 - x * 0.28) return 0
+    return y < 61 && locks ? 1 : 0
+  }
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  const local = x % frameWidth
+  const crouch = index === 21 || index === 24
+  const row = (y % frameHeight) - (crouch ? 34 : 0)
+  const [ear, brow, nape] = kazukiHead[index]
+  if (row >= brow && local >= ear + Math.max(0, 10 - (row - brow)) * 1.6 && row < nape + 3) return 0
+  // Skip the staff on the raised guard and the items held near his face.
+  if (index === 6 && local + row > 244) return 0
+  if ((index === 15 || index === 16) && local > 162) return 0
+  if (index >= 22 && index !== 24 && row > 54 && local > 144) return 0
+  if (index === 23 && local > 132 && row > 72) return 0
+  if (row > (crouch ? 68 : 76) && row < 123 && gold && b < 108 && g - b > 32) return -1
+  return row < nape && locks ? 1 : 0
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (model === 'Kazuki') return kazukiMaterial(sheet, x, y, r, g, b)
   if (model === 'Maki') return makiMaterial(sheet, x, y, r, g, b)
   if (model === 'Daisuke') return daisukeMaterial(sheet, x, y, r, g, b)
   if (model === 'Ryota') return ryotaMaterial(sheet, x, y, r, g, b)
@@ -372,6 +416,7 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
     Yumi: portrait ? [78, 86] : [96, 105],
     Saori: [196, portrait ? 112 : 135],
     Maki: [portrait ? 125 : 117, portrait ? 145 : 125],
+    Kazuki: [portrait ? 77 : 82, 151],
     Daisuke: [190, portrait ? 72 : 82],
     Ryota: [portrait ? 117 : 136, portrait ? 97 : 91],
     Tatsuya: [portrait ? 165 : 156, portrait ? 79 : sheet === 'rest' ? 96 : 105],

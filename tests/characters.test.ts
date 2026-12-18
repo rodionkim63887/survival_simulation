@@ -14,12 +14,14 @@ test('reference models retain their own names and weapons across IDs', () => {
   assert.equal(modelFor({ id: 2, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Daisuke' }), 'Daisuke')
   assert.equal(modelFor({ id: 1, sex: 'Female', name: 'Maki' }), 'Maki')
+  assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Kazuki' }), 'Kazuki')
+  assert.equal(weapons.Kazuki, 'Quarterstaff')
   assert.equal(weapons.Maki, 'Dagger')
   assert.equal(weapons.Daisuke, 'Spear')
   assert.equal(weapons.Ryota, 'Wooden club')
   assert.equal(weapons.Tatsuya, 'Heavy broadsword')
   assert.notEqual(weapons.Yumi, weapons.Saori)
-  for (const model of ['saori', 'yumi', 'tatsuya', 'ryota', 'daisuke', 'maki'])
+  for (const model of ['saori', 'yumi', 'tatsuya', 'ryota', 'daisuke', 'maki', 'kazuki'])
     for (const portrait of [false, true]) {
       const file = model + (portrait ? '-face' : '') + '.png'
       const png = readFileSync(new URL('../src/view/characters/assets/' + file, import.meta.url))
@@ -31,7 +33,7 @@ test('reference models retain their own names and weapons across IDs', () => {
 })
 test('villagers share the models for their sex even without a namesake in the roster', () => {
   const { roster } = createWorld()
-  const designs = ['Tatsuya', 'Ryota', 'Daisuke']
+  const designs = ['Tatsuya', 'Ryota', 'Daisuke', 'Kazuki']
   const men = roster.filter((a) => a.sex === 'Male' && !designs.includes(a.name))
   assert.ok(men.length > 1)
   assert.deepEqual(new Set(men.map(modelFor)), new Set(designs))
