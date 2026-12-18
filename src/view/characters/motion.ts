@@ -4,7 +4,7 @@ import type { Agent, Identity, Point } from '../../sim/model.ts'
 // everyone else cycles through the same pool by stable roster ID.
 const modelsBySex = {
   Female: ['Yumi', 'Saori'],
-  Male: ['Tatsuya', 'Ryota'],
+  Male: ['Tatsuya', 'Ryota', 'Daisuke'],
 } as const satisfies Record<Identity['sex'], readonly string[]>
 
 export type Model = (typeof modelsBySex)[Identity['sex']][number] | 'Traveler'
@@ -13,6 +13,7 @@ export const weapons = {
   Saori: 'Broadsword',
   Tatsuya: 'Heavy broadsword',
   Ryota: 'Wooden club',
+  Daisuke: 'Spear',
   Traveler: 'Unarmed',
 } as const satisfies Record<Model, string>
 

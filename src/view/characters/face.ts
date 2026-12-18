@@ -10,6 +10,7 @@ const landmarks = {
   Yumi: { center: 231, eye: 232, gap: 60, lid: 300, mouth: [232, 387], skin: '#ffe5cf' },
   Saori: { center: 256, eye: 260, gap: 56, lid: 282, mouth: [257, 362], skin: '#ffe4cb' },
   Tatsuya: { center: 251, eye: 251, gap: 54, lid: 264, mouth: [253, 367], skin: '#f6c194' },
+  Daisuke: { center: 258, eye: 259, gap: 58, lid: 281, mouth: [260, 385], skin: '#ffead6' },
   Ryota: { center: 259, eye: 259, gap: 57, lid: 290, mouth: [261, 385], skin: '#ffe9d5' },
 }
 
@@ -24,7 +25,7 @@ export function face(
 ) {
   const features = landmarks[model]
   const ryota = model === 'Ryota',
-    tatsuya = model === 'Tatsuya',
+    narrowEyes = model === 'Tatsuya' || model === 'Daisuke',
     yumi = model === 'Yumi',
     rest = mood === 'Resting',
     smile = mood === 'Friendly',
@@ -59,7 +60,7 @@ export function face(
     const y = features.lid
     if (closed || tired) {
       c.fillStyle = skin
-      if (tatsuya) c.fillRect(x - 43, y - 19, 88, closed ? 40 : 16)
+      if (narrowEyes) c.fillRect(x - 43, y - 19, 88, closed ? 40 : 16)
       else if (ryota) c.fillRect(x - 36, y - 27, 72, closed ? 57 : 22)
       else c.fillRect(x - 38, y - 34, 76, closed ? 71 : 29)
       const curve = smile ? -8 : 6
@@ -67,14 +68,14 @@ export function face(
       stroke(ink, 9, x - 32, lid, x - 13, lid + curve, x + 17, lid + curve, x + 31, lid)
     }
     if (fight || fear) {
-      const brow = y - (tatsuya ? 34 : 38)
+      const brow = y - (narrowEyes ? 34 : 38)
       stroke(ink, 10, x - sign * 24, brow + (fight ? 14 : -6), x + sign * 24, brow + (fight ? -5 : 13))
     }
   }
   const [x, y] = features.mouth
   if (smile || rest || tired || fight || fear || mood === 'Eating') {
     c.fillStyle = skin
-    if (tatsuya || ryota) c.fillRect(x - 36, y - 7, 72, 20)
+    if (narrowEyes || ryota) c.fillRect(x - 36, y - 7, 72, 20)
     else c.fillRect(x - 28, y - 10, 56, 25)
     if (fear || mood === 'Eating') {
       c.fillStyle = '#873347'

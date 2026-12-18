@@ -200,9 +200,54 @@ function ryotaMaterial(sheet: Sheet, x: number, y: number, r: number, g: number,
   return 0
 }
 
+// Eye highlights are as light as the silver bangs. Each occupied entry
+// gives the eye line and horizontal centers in the corresponding cell.
+// prettier-ignore
+const daisukeEyes = [
+  [61,140], [61,140], [61,140], [62,110,134], [61,126,142], null, [69,130,151], [79,110], [68,138],
+  null, null, null, [62,110,133], [62,110,133], [70,131,149], null, null, null,
+  [61,140], [61,143], [61,126,142], [96,148], [64,130,144], [63,132], [96,145], [63,136], null,
+]
+
+// Daisuke's silver hair and navy cape are distinct from the warm skin,
+// leather and wood. Limit their regions to keep the steel spearhead,
+// diamond clasp, eyes and blue bottle out of the color ramps.
+function daisukeMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  const cloth = b > r + 5 && b > g + 4 && g - r < 24
+  if (sheet === 'face') {
+    if (y >= 430) return cloth ? -1 : 0
+    if (y > 253 && x > 159 && x < 348 && !(x > 216 && x < 253 && y < 277)) return 0
+    return y < 163 || (b >= r - 12 && b >= g - 8 && r > 52) ? 1 : 0
+  }
+  const hair = r > 60 && r - g < 33 && g - b < 21 && r >= b && b <= g + 3
+  if (sheet === 'rest') {
+    if (cloth && y > 55) return -1
+    return hair && y < 68 ? 1 : 0
+  }
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  const row = y % frameHeight,
+    local = x % frameWidth
+  const crouch = index === 21 || index === 24
+  if (((index === 25 && row > 75) || (index === 26 && row > 51)) && local > 144) return 0
+  if (cloth && row > (crouch ? 90 : 66) && row < 150) return -1
+  const hairline = crouch ? 111 : index === 7 || index === 16 ? 90 : 78
+  if (!hair || row > hairline) return 0
+  const eyes = daisukeEyes[index]
+  if (
+    eyes &&
+    Math.abs(row - eyes[0]) <= 7 &&
+    (Math.abs(local - eyes[1]) <= 7 || (eyes.length === 3 && Math.abs(local - eyes[2]) <= 6))
+  )
+    return 0
+  if (index === 16 && row > 73 && local > 145) return 0 // rolled cuff in the rear thrust
+  if ((index === 6 || index === 7 || index === 15 || index === 16) && local > 167) return 0
+  return 1
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (model === 'Daisuke') return daisukeMaterial(sheet, x, y, r, g, b)
   if (model === 'Ryota') return ryotaMaterial(sheet, x, y, r, g, b)
   if (model === 'Tatsuya') return tatsuyaMaterial(sheet, x, y, r, g, b)
   const face = sheet === 'face',
@@ -282,6 +327,7 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
   const [hairMid, dressMid] = {
     Yumi: portrait ? [78, 86] : [96, 105],
     Saori: [196, portrait ? 112 : 135],
+    Daisuke: [190, portrait ? 72 : 82],
     Ryota: [portrait ? 117 : 136, portrait ? 97 : 91],
     Tatsuya: [portrait ? 165 : 156, portrait ? 79 : sheet === 'rest' ? 96 : 105],
   }[model]

@@ -259,7 +259,7 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
   const angle = Math.abs(facing)
   c.save()
   c.translate(cell.footX, cell.footY)
-  if (facing < 0) c.scale(-1, 1)
+  if (facing < 0 && !(model === 'Daisuke' && clip === 'rest')) c.scale(-1, 1)
   if (clip === 'rest') {
     if (usesFullBody(model)) drawRest(c, sheet, model, frame)
     else seated(c, sheet, model, angle, frame)

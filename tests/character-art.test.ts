@@ -104,9 +104,9 @@ test('boots meet the moving hem on every walk and run frame', () => {
         }
 })
 
-for (const model of ['Tatsuya', 'Ryota'] as const) {
+for (const model of ['Tatsuya', 'Ryota', 'Daisuke'] as const) {
   test(model + ' uses one resting cell and keeps both breathing frames grounded', () => {
-    const [width, height] = model === 'Ryota' ? [144, 144] : [168, 120]
+    const [width, height] = model === 'Tatsuya' ? [168, 120] : [144, 144]
     const png = readFileSync(
       new URL('../src/view/characters/assets/' + model.toLowerCase() + '-rest.png', import.meta.url),
     )
@@ -235,4 +235,28 @@ test('two narrow sleep letters animate in place and loop on either side of the c
     assert.notDeepEqual(frame(5, side), bars)
     assert.deepEqual(frame(sleepTrail.frames, side), bars)
   }
+})
+
+test('Daisuke keeps his clasp on the left, with complete cape backs and alternating rear boots', () => {
+  for (const facing of directions)
+    for (const clip of ['idle', 'walk', 'run'] as const)
+      for (let frame = 0; frame < (clip === 'idle' ? 2 : 4); frame++) {
+        const parts = slices('Daisuke', { facing, clip, frame })
+        const layer = (row: number) =>
+          parts.find(
+            (p) => p.top % cell.height <= row && p.bottom - p.top + (p.top % cell.height) > row,
+          )!
+        const cape = layer(96)
+        const index = Math.floor(cape.top / cell.height) * 9 + cape.x / cell.width
+        if (Math.abs(facing) <= 1) {
+          assert.equal(cape.flipped, false)
+          assert.ok((facing === 1 ? [4, 14, 20] : [3, 12, 13]).includes(index))
+        } else if (Math.abs(facing) === 2) assert.ok([18, 0, 1, 2, 19].includes(index))
+        else if (Math.abs(facing) === 3) assert.ok([5, 11].includes(index))
+        else {
+          assert.ok(index === 9 || index === 10)
+          assert.equal(cape.flipped, false)
+          assert.equal(layer(175).flipped, frame === 3)
+        }
+      }
 })

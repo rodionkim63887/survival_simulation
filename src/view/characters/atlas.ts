@@ -39,7 +39,7 @@ export function variants(model: Featured, kind: Sheet, source: HTMLImageElement)
     // the requested cells on the shared canvas. MapView immediately copies
     // it into its bounded sprite cache before rendering the next villager.
     if (usesFullBody(model) && kind === 'poses' && pose) {
-      for (const index of poseCells(pose)) {
+      for (const index of poseCells(model, pose)) {
         const { x, y } = cellOrigin(index)
         for (let row = y; row < y + frameHeight; row++) {
           const start = row * width + x
@@ -61,20 +61,37 @@ export function variants(model: Featured, kind: Sheet, source: HTMLImageElement)
 }
 
 export async function loadCast() {
-  const [yumi, saori, plum, blonde, seated, tatsuya, portrait, reclining, ryota, ryotaFace, ryotaRest] =
-    await Promise.all([
-      texture(new URL('./assets/yumi.png', import.meta.url)),
-      texture(new URL('./assets/saori.png', import.meta.url)),
-      texture(new URL('./assets/yumi-face.png', import.meta.url)),
-      texture(new URL('./assets/saori-face.png', import.meta.url)),
-      texture(new URL('./assets/rest.png', import.meta.url)),
-      texture(new URL('./assets/tatsuya.png', import.meta.url)),
-      texture(new URL('./assets/tatsuya-face.png', import.meta.url)),
-      texture(new URL('./assets/tatsuya-rest.png', import.meta.url)),
-      texture(new URL('./assets/ryota.png', import.meta.url)),
-      texture(new URL('./assets/ryota-face.png', import.meta.url)),
-      texture(new URL('./assets/ryota-rest.png', import.meta.url)),
-    ])
+  const [
+    yumi,
+    saori,
+    plum,
+    blonde,
+    seated,
+    tatsuya,
+    portrait,
+    reclining,
+    ryota,
+    ryotaFace,
+    ryotaRest,
+    daisuke,
+    daisukeFace,
+    daisukeRest,
+  ] = await Promise.all([
+    texture(new URL('./assets/yumi.png', import.meta.url)),
+    texture(new URL('./assets/saori.png', import.meta.url)),
+    texture(new URL('./assets/yumi-face.png', import.meta.url)),
+    texture(new URL('./assets/saori-face.png', import.meta.url)),
+    texture(new URL('./assets/rest.png', import.meta.url)),
+    texture(new URL('./assets/tatsuya.png', import.meta.url)),
+    texture(new URL('./assets/tatsuya-face.png', import.meta.url)),
+    texture(new URL('./assets/tatsuya-rest.png', import.meta.url)),
+    texture(new URL('./assets/ryota.png', import.meta.url)),
+    texture(new URL('./assets/ryota-face.png', import.meta.url)),
+    texture(new URL('./assets/ryota-rest.png', import.meta.url)),
+    texture(new URL('./assets/daisuke.png', import.meta.url)),
+    texture(new URL('./assets/daisuke-face.png', import.meta.url)),
+    texture(new URL('./assets/daisuke-rest.png', import.meta.url)),
+  ])
   function register(
     model: Featured,
     poses: HTMLImageElement,
@@ -91,4 +108,5 @@ export async function loadCast() {
   register('Saori', saori, blonde, seated)
   register('Tatsuya', tatsuya, portrait, reclining)
   register('Ryota', ryota, ryotaFace, ryotaRest)
+  register('Daisuke', daisuke, daisukeFace, daisukeRest)
 }

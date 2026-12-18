@@ -7,17 +7,20 @@ import { createWorld } from '../src/sim/world.ts'
 test('each model uses all 64 seeded combinations before repeating, independently of the simulation', () => {
   const w = createWorld(),
     other = createWorld()
-  const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota'].flatMap((name, index) =>
+  const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota', 'Daisuke'].flatMap((name, index) =>
     Array.from({ length: 65 }, (_, i) => ({
       id: index * 65 + i + 1,
       name,
-      sex: name === 'Tatsuya' || name === 'Ryota' ? ('Male' as const) : ('Female' as const),
+      sex:
+        name === 'Tatsuya' || name === 'Ryota' || name === 'Daisuke'
+          ? ('Male' as const)
+          : ('Female' as const),
     })),
   )
   const colors = castColors(w.config.seed, roster)
   assert.deepEqual(colors, castColors(w.config.seed, roster))
   assert.notDeepEqual(colors, castColors(w.config.seed + 1, roster))
-  for (const first of [1, 66, 131, 196]) {
+  for (const first of [1, 66, 131, 196, 261]) {
     const pairs = new Set(Array.from({ length: 64 }, (_, i) => JSON.stringify(colors.get(first + i))))
     assert.equal(pairs.size, 64)
     assert.ok(pairs.has(JSON.stringify(colors.get(first + 64))))
@@ -41,10 +44,11 @@ test('namesakes have no special palette and can change both colors with the seed
   const roster = [
     { id: 1, sex: 'Female', name: 'Yumi' },
     { id: 2, sex: 'Female', name: 'Saori' },
-    { id: 3, sex: 'Male', name: 'Tatsuya' },
-    { id: 4, sex: 'Male', name: 'Ryota' },
+    { id: 3, sex: 'Male', name: 'Daisuke' },
+    { id: 4, sex: 'Male', name: 'Tatsuya' },
+    { id: 5, sex: 'Male', name: 'Ryota' },
   ] as const
-  const renamed = roster.map((a, i) => ({ ...a, name: ['Mai', 'Nao', 'Koji', 'Eiji'][i] }))
+  const renamed = roster.map((a, i) => ({ ...a, name: ['Mai', 'Nao', 'Koji', 'Eiji', 'Akio'][i] }))
   const casts = Array.from({ length: 12 }, (_, seed) => {
     const cast = castColors(seed, [...roster])
     assert.deepEqual(cast, castColors(seed, renamed))
@@ -153,4 +157,22 @@ test('Ryota keeps the club, skin, eyes and water bottle outside the hair and tun
   const mask = dyeMask('Ryota', 'poses', pixels, width)
   assert.ok(mask[hair] > 0 && mask[sleeve] < 0)
   for (const i of [club, bottle, eye, cheek]) assert.equal(mask[i], 0)
+})
+
+test('Daisuke dyes silver locks and the cape independently of the spearhead, bottle and clasp', () => {
+  const width = 2160
+  const pixels = new Uint8ClampedArray(width * 624 * 4)
+  const at = (frame: number, x: number, y: number) =>
+    (Math.floor(frame / 9) * 208 + y) * width + (frame % 9) * 240 + x
+  const glint = at(4, 122, 61),
+    hair = at(25, 149, 36),
+    cape = at(3, 105, 97),
+    steel = at(6, 185, 33),
+    bottle = at(25, 158, 100),
+    clasp = at(3, 128, 95)
+  for (const i of [hair, steel, clasp, glint]) pixels.set([225, 211, 205, 255], i * 4)
+  for (const i of [cape, bottle]) pixels.set([69, 72, 96, 255], i * 4)
+  const mask = dyeMask('Daisuke', 'poses', pixels, width)
+  assert.ok(mask[hair] > 0 && mask[cape] < 0)
+  for (const i of [steel, bottle, clasp, glint]) assert.equal(mask[i], 0)
 })

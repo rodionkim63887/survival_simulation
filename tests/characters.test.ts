@@ -12,25 +12,28 @@ test('reference models retain their own names and weapons across IDs', () => {
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Ryota' }), 'Ryota')
   assert.equal(modelFor({ id: 2, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
+  assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Daisuke' }), 'Daisuke')
+  assert.equal(weapons.Daisuke, 'Spear')
   assert.equal(weapons.Ryota, 'Wooden club')
   assert.equal(weapons.Tatsuya, 'Heavy broadsword')
   assert.notEqual(weapons.Yumi, weapons.Saori)
-  for (const model of ['saori', 'yumi', 'tatsuya', 'ryota'])
+  for (const model of ['saori', 'yumi', 'tatsuya', 'ryota', 'daisuke'])
     for (const portrait of [false, true]) {
       const file = model + (portrait ? '-face' : '') + '.png'
       const png = readFileSync(new URL('../src/view/characters/assets/' + file, import.meta.url))
       assert.deepEqual(
         [png.readUInt32BE(16), png.readUInt32BE(20)],
-        portrait ? [512, 600] : model === 'tatsuya' || model === 'ryota' ? [2160, 624] : [960, 192],
+        portrait ? [512, 600] : model === 'yumi' || model === 'saori' ? [960, 192] : [2160, 624],
       )
     }
 })
 test('villagers share the models for their sex even without a namesake in the roster', () => {
   const { roster } = createWorld()
-  const men = roster.filter((a) => a.sex === 'Male' && !['Tatsuya', 'Ryota'].includes(a.name))
+  const designs = ['Tatsuya', 'Ryota', 'Daisuke']
+  const men = roster.filter((a) => a.sex === 'Male' && !designs.includes(a.name))
   assert.ok(men.length > 1)
-  assert.deepEqual(new Set(men.map(modelFor)), new Set(['Tatsuya', 'Ryota']))
-  for (const a of men) assert.equal(modelFor(a), a.id % 2 ? 'Tatsuya' : 'Ryota')
+  assert.deepEqual(new Set(men.map(modelFor)), new Set(designs))
+  for (const a of men) assert.equal(modelFor(a), designs[(a.id - 1) % designs.length])
   for (const a of roster.filter((a) => a.sex === 'Female' && !['Saori', 'Yumi'].includes(a.name)))
     assert.equal(modelFor(a), a.id % 2 ? 'Yumi' : 'Saori')
 })

@@ -2,7 +2,7 @@ import type { Ctx } from '../art.ts'
 import type { Model, Pose } from './motion.ts'
 
 // Each model with full-body drawings has its own single resting pose.
-const restingSizes = { Tatsuya: [168, 120], Ryota: [144, 144] } as const
+const restingSizes = { Tatsuya: [168, 120], Ryota: [144, 144], Daisuke: [144, 144] } as const
 export function usesFullBody(model: Model): model is keyof typeof restingSizes {
   return model in restingSizes
 }
@@ -57,13 +57,20 @@ function drawing({ clip, facing, frame }: Pose) {
 
 // Keep the strap on the wearer's left shoulder. The diagonal drawings
 // disagree about which shoulder carries the bag, even before mirroring.
-export function poseCells(pose: Pose) {
+export function poseCells(model: keyof typeof restingSizes, pose: Pose) {
   const { facing, clip, frame } = pose
   const index = drawing(pose)
   const moving = clip === 'walk' || clip === 'run'
   if (!moving && clip !== 'idle' && clip !== 'offer' && clip !== 'hit') return [index]
   const angle = Math.abs(facing)
   const step = moving ? frame : 0
+  // Daisuke has a cape instead of a shoulder strap. Keep the original
+  // cape motion except where mirroring would put the clasp on his right.
+  if (model === 'Daisuke') {
+    if (facing !== -1) return [index]
+    // Use the narrower stride beneath the front hem on both long steps.
+    return [index === 14 ? 20 : index, steps[0][(4 - step) % 4]]
+  }
   if (angle === 1) return [index, steps[0][facing < 0 ? (4 - step) % 4 : step]]
   if (angle === 3) return [index, steps[4][step]]
   if (facing === -2) return [index, 4]
@@ -81,7 +88,7 @@ export function drawFullBody(
   pose: Pose,
 ) {
   const { clip, facing, frame } = pose
-  const [index, torso] = poseCells(pose)
+  const [index, torso] = poseCells(model, pose)
   const moving = clip === 'walk' || clip === 'run'
   const recoil = clip === 'hit' ? [-7, -3][frame] : 0
   const windup = clip === 'attack' && frame === 1 ? -4 : 0
@@ -98,7 +105,12 @@ export function drawFullBody(
     c.restore()
   }
   if (torso !== undefined) {
-    if (facing === -2) {
+    if (model === 'Daisuke') {
+      // Face left without reversing the fastening of his cape.
+      part(index, index === 4 ? 148 : 138, frameHeight)
+      part(torso, 78, 149, -0.94)
+      part(index, 0, 82)
+    } else if (facing === -2) {
       // In left profile the strap crosses the near sleeve. Use the
       // matching shoulder from cell 4, keeping the original arm swing.
       part(index, 0, frameHeight)
