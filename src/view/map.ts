@@ -3,6 +3,7 @@ import { areaRadius, foodProspect } from '../sim/foraging.ts'
 import { type Agent, type World, type Point, clamp, dist, tag, pos } from '../sim/model.ts'
 import { river, riverBank } from '../sim/world.ts'
 import { character, berry } from './art.ts'
+import { MapCamera } from './camera.ts'
 import { mapRuler, objectScale } from './scale.ts'
 import { terrain } from './terrain.ts'
 
@@ -28,11 +29,7 @@ export class MapView {
   ground!: HTMLCanvasElement
   food = berry()
   sprites = new Map<number, HTMLCanvasElement[]>()
-  zoom = 1
-  x = 0
-  y = 0
-  w = 1
-  h = 1
+  camera!: MapCamera
   scale = 1
   world!: World
   hover?: number
@@ -40,8 +37,6 @@ export class MapView {
   follow = false
   leftInspector = false
   onPick: (a?: Agent) => void = () => {}
-  aspect = 1
-  initialPlants: Point[] = []
   previous = new Map<Agent, Point>()
   alpha = 1
   beforeStep() {
@@ -58,26 +53,30 @@ export class MapView {
   constructor() {
     const c = this.canvas
     let start: Point | undefined, last: Point | undefined
+    let dragging = false
     const pointer = (e: MouseEvent) => ({
       x: e.clientX - c.getBoundingClientRect().left,
       y: e.clientY - c.getBoundingClientRect().top,
     })
     c.onpointerdown = (e) => {
       c.setPointerCapture(e.pointerId)
+      dragging = false
       start = last = pointer(e)
     }
     c.onpointermove = (e) => {
       const p = pointer(e)
-      if (start && last && dist(p, start) > 4) {
+      if (start && last && (dragging || dist(p, start) > 4)) {
+        dragging = true
+        c.style.cursor = 'grabbing'
         this.follow = false
-        this.x += p.x - last.x
-        this.y += p.y - last.y
+        const camera = this.camera
+        camera.panTo(camera.x + p.x - last.x, camera.y + p.y - last.y)
         last = p
-        this.limit()
         this.draw()
       } else {
         const id = this.hit(p)?.id
-        c.style.cursor = id ? 'pointer' : this.zoom > 1 ? 'grab' : 'default'
+        const { w, h, width, height } = this.camera
+        c.style.cursor = id ? 'pointer' : width > w || height > h ? 'grab' : 'default'
         if (this.hover !== id) {
           this.hover = id
           this.draw()
@@ -86,10 +85,12 @@ export class MapView {
     }
     c.onpointerup = (e) => {
       const p = pointer(e)
-      if (start && dist(p, start) <= 4) this.onPick(this.hit(p))
+      if (dragging) c.style.cursor = 'grab'
+      if (start && !dragging && dist(p, start) <= 4) this.onPick(this.hit(p))
       start = undefined
     }
     c.onpointercancel = () => {
+      c.style.cursor = ''
       start = undefined
     }
     c.onpointerleave = () => {
@@ -105,61 +106,46 @@ export class MapView {
   set(w: World) {
     this.world = w
     this.previous.clear()
-    this.initialPlants = w.plants.map(pos)
-    this.aspect = (this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight)) * 0.56
     this.selected = this.hover = undefined
-    this.ground = terrain(w, this.aspect)
-    this.fit()
+    this.follow = false
+    this.ground = terrain(w)
+    this.camera = new MapCamera(
+      w,
+      Math.max(1, this.canvas.clientWidth),
+      Math.max(1, this.canvas.clientHeight),
+    )
+    this.resize()
   }
   resize() {
-    this.w = this.canvas.clientWidth
-    this.h = this.canvas.clientHeight
-    const aspect = (this.w / this.h) * 0.56
-    if (this.world && Math.abs(aspect - this.aspect) > 0.045) {
-      this.aspect = aspect
-      this.ground = terrain({ ...this.world, plants: this.initialPlants }, aspect)
-    }
+    const { clientWidth, clientHeight } = this.canvas
+    if (!this.camera || !clientWidth || !clientHeight) return
+    this.camera.resize(clientWidth, clientHeight)
     const ratio = devicePixelRatio || 1
-    this.canvas.width = this.w * ratio
-    this.canvas.height = this.h * ratio
+    this.canvas.width = clientWidth * ratio
+    this.canvas.height = clientHeight * ratio
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    this.fit()
-  }
-  fit() {
-    this.x = this.y = 0
-    this.zoom = 1
-    this.follow = false
     this.updateScale()
-    this.draw()
   }
-  limit() {
-    this.x = clamp(this.x, this.w * (1 - this.zoom), 0)
-    this.y = clamp(this.y, this.h * (1 - this.zoom), 0)
+  reset(fit = false) {
+    this.follow = false
+    this.camera.reset(fit)
+    this.updateScale()
   }
   updateScale() {
-    if (!this.world || !this.w) return
-    this.scale =
-      clamp(Math.min(this.w / 1290, this.h / 680), 0.66, 1.4) * this.zoom * objectScale(this.world.width)
-    const { units, length } = mapRuler(this.world.width, this.w, this.zoom)
+    const { width, zoom, pixelsPerUnit } = this.camera
+    this.scale = (width / 1290) * objectScale(this.world.width)
+    const { units, length } = mapRuler(pixelsPerUnit)
     this.ruler.style.setProperty('--distance', length + 'px')
     this.ruler.textContent = units + ' units'
-    document.querySelector('#zoom')!.textContent = Math.round(this.zoom * 100) + '%'
-  }
-  magnify(factor: number, p = { x: this.w / 2, y: this.h / 2 }) {
-    const z = clamp(this.zoom * factor, 1, 4)
-    this.x = p.x + ((this.x - p.x) * z) / this.zoom
-    this.y = p.y + ((this.y - p.y) * z) / this.zoom
-    this.zoom = z
-    this.updateScale()
-    this.limit()
+    document.querySelector('#zoom')!.textContent = Math.round(zoom * 100) + '%'
     this.draw()
   }
+  magnify(factor: number, p?: Point) {
+    this.camera.magnify(factor, p)
+    this.updateScale()
+  }
   screen(p: Point) {
-    p = this.interpolate(p)
-    return {
-      x: this.x + (p.x / this.world.width) * this.w * this.zoom,
-      y: this.y + (p.y / this.world.height) * this.h * this.zoom,
-    }
+    return this.camera.screen(this.interpolate(p))
   }
   hit(p: Point) {
     let closest: Agent | undefined,
@@ -187,21 +173,19 @@ export class MapView {
     if (!this.world) return
     const c = this.ctx,
       w = this.world,
-      z = this.zoom,
+      camera = this.camera,
       s = this.scale
     const chosen = w.agents.find((a) => a.id === this.selected)
     if (chosen && this.follow) {
-      const focus = this.interpolate(chosen)
-      this.x =
-        (this.w + (this.w > 610 ? (this.leftInspector ? 350 : -350) : 0)) / 2 -
-        (focus.x / w.width) * this.w * z
-      this.y = this.h * (this.w > 610 ? 0.5 : 0.25) - (focus.y / w.height) * this.h * z
-      this.limit()
+      camera.focus(this.interpolate(chosen), {
+        x: (camera.w + (camera.w > 610 ? (this.leftInspector ? 350 : -350) : 0)) / 2,
+        y: camera.h * (camera.w > 610 ? 0.5 : 0.25),
+      })
     }
     c.imageSmoothingEnabled = false
     c.fillStyle = '#17202c'
-    c.fillRect(0, 0, this.w, this.h)
-    c.drawImage(this.ground, this.x, this.y, this.w * z, this.h * z)
+    c.fillRect(0, 0, camera.w, camera.h)
+    c.drawImage(this.ground, camera.x, camera.y, camera.width, camera.height)
     const ellipse = (p: Point, x: number, y: number, color: string, stroke = false) => {
       c.beginPath()
       c.ellipse(p.x, p.y, x, y, 0, 0, Math.PI * 2)
@@ -244,10 +228,9 @@ export class MapView {
       if (chosen && !selected) continue
       c.setLineDash([5, 4])
       if (overlays['Perception radius']) {
-        const x = (a.radius * z * this.w) / w.width,
-          y = (a.radius * z * this.h) / w.height
-        ellipse(p, x, y, chosen ? '#c9f6ff1c' : '#c9f6ff06')
-        ellipse(p, x, y, '#e9fcffbc', true)
+        const radius = a.radius * camera.pixelsPerUnit
+        ellipse(p, radius, radius, chosen ? '#c9f6ff1c' : '#c9f6ff06')
+        ellipse(p, radius, radius, '#e9fcffbc', true)
       }
       if (overlays['Movement target'] && a.plan.target) {
         let q = p
@@ -261,14 +244,13 @@ export class MapView {
       c.setLineDash([])
       if (overlays['Remembered places'] && selected) {
         ellipse(this.screen(riverBank(w, a)), 6, 6, '#006bc0', true)
-        const rx = (areaRadius * z * this.w) / w.width,
-          ry = (areaRadius * z * this.h) / w.height
+        const radius = areaRadius * camera.pixelsPerUnit
         c.setLineDash([6, 5])
         for (const area of a.foodAreas) {
           const prospect = foodProspect(area, w.tick)
           const center = this.screen(area)
-          ellipse(center, rx, ry, 'rgba(255,197,32,' + 0.24 * prospect + ')')
-          ellipse(center, rx, ry, 'rgba(255,226,114,' + (0.3 + 0.7 * prospect) + ')', true)
+          ellipse(center, radius, radius, 'rgba(255,197,32,' + 0.24 * prospect + ')')
+          ellipse(center, radius, radius, 'rgba(255,226,114,' + (0.3 + 0.7 * prospect) + ')', true)
         }
         c.setLineDash([])
       }
@@ -292,27 +274,23 @@ export class MapView {
       ] as const
       for (const [id, x, y] of zones) {
         const el = document.getElementById(id)!
+        const at = camera.screen({ x: x * w.width, y: y * w.height })
         const over = w.agents.some((a) => {
           const p = this.screen(a)
-          return (
-            Math.abs(p.x - this.x - x * this.w * z) < 48 + 12 * s &&
-            Math.abs(p.y - this.y - y * this.h * z - 14 * s) < 13 + 12 * s
-          )
+          return Math.abs(p.x - at.x) < 48 + 12 * s && Math.abs(p.y - at.y - 14 * s) < 13 + 12 * s
         })
         el.style.opacity = over ? '.3' : '1'
         el.style.transform =
-          'translate(-50%,-50%) translate(' +
-          Math.round(this.x + x * this.w * z) +
-          'px,' +
-          Math.round(this.y + y * this.h * z) +
-          'px)'
+          'translate(-50%,-50%) translate(' + Math.round(at.x) + 'px,' + Math.round(at.y) + 'px)'
       }
     }
     document.querySelector<HTMLElement>('#zones')!.hidden = !overlays['Zone labels']
     const visible = [...w.agents]
       .sort((a, b) => a.y - b.y)
       .map((a) => ({ a, ...this.screen(a), highlight: a === chosen || a.id === this.hover }))
-      .filter(({ x, y }) => x >= -15 * s && x <= this.w + 15 * s && y >= -3 * s && y <= this.h + 32 * s)
+      .filter(
+        ({ x, y }) => x >= -15 * s && x <= camera.w + 15 * s && y >= -3 * s && y <= camera.h + 32 * s,
+      )
     for (const { a, x, y, highlight } of visible) {
       ellipse({ x, y }, 12 * s, 4.5 * s, '#23391e61')
       if (highlight) {
@@ -349,14 +327,14 @@ export class MapView {
         c.fillStyle = '#1a2434ef'
         c.beginPath()
         const width = Math.ceil(c.measureText(txt).width) + 12
-        const cx = clamp(x, width / 2, this.w - width / 2)
+        const cx = clamp(x, width / 2, camera.w - width / 2)
         const above = y - 32 * s - 17
         const below = y + 6 * s
         const top =
           [above, below, above - 17, below + 17].find(
             (t) =>
               t >= 0 &&
-              t + 16 <= this.h &&
+              t + 16 <= camera.h &&
               !labels.some(
                 (l) => Math.abs(l.top - t) < 17 && Math.abs(l.x - cx) < (width + l.width) / 2 + 1,
               ) &&
@@ -367,7 +345,7 @@ export class MapView {
                   t < p.y + 3 * s &&
                   t + 16 > p.y - 30 * s,
               ),
-          ) ?? clamp(above, 0, this.h - 16)
+          ) ?? clamp(above, 0, camera.h - 16)
         labels.push({ x: cx, top, width })
         c.roundRect(cx - width / 2, top, width, 16, 5)
         c.fill()

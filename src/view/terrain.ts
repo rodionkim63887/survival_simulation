@@ -5,11 +5,8 @@ import { surface, pen, cabin, tree } from './art.ts'
 
 export const mapWidth = 900,
   mapHeight = 504
-export function terrain(w: World, aspect = 1) {
-  const sizeFactor = objectScale(w.width),
-    stretch = Math.min(1.3, Math.max(0.36, aspect)) ** 0.74,
-    syArt = sizeFactor * stretch,
-    sxArt = sizeFactor * stretch ** -0.42
+export function terrain(w: World) {
+  const sizeFactor = objectScale(w.width)
   const W = mapWidth,
     H = mapHeight,
     scale = W / w.width,
@@ -187,7 +184,7 @@ export function terrain(w: World, aspect = 1) {
         (v) =>
           Math.abs(x - mid(v * H)) < bank(v * H) + 32 * sizeFactor &&
           y > v * H - 14 &&
-          y < v * H + 14 + (bush ? 15 : 60) * syArt,
+          y < v * H + 14 + (bush ? 15 : 60) * sizeFactor,
       )
     )
       continue
@@ -200,7 +197,9 @@ export function terrain(w: World, aspect = 1) {
       continue
     if (
       !bush &&
-      w.plants.some((p) => Math.hypot(x - scale * p.x, y - 20 * syArt - scale * p.y) < 18 * sizeFactor)
+      w.plants.some(
+        (p) => Math.hypot(x - scale * p.x, y - 20 * sizeFactor - scale * p.y) < 18 * sizeFactor,
+      )
     )
       continue
     if (objects.some((p) => dist(p, { x, y }) < (bush ? 13 : dense ? 20 : 39) * sizeFactor)) continue
@@ -210,10 +209,10 @@ export function terrain(w: World, aspect = 1) {
   for (const { x, y, image, size } of objects.sort((a, b) => a.y - b.y))
     ctx.drawImage(
       image,
-      Math.round(x - 28 * size * sxArt),
-      Math.round(y - 60 * size * syArt),
-      Math.round(56 * size * sxArt),
-      Math.round(68 * size * syArt),
+      Math.round(x - 28 * size * sizeFactor),
+      Math.round(y - 60 * size * sizeFactor),
+      Math.round(56 * size * sizeFactor),
+      Math.round(68 * size * sizeFactor),
     )
   ctx.beginPath()
   ctx.arc(sx, sy, w.radius * scale, 0, Math.PI * 2)
@@ -226,15 +225,15 @@ export function terrain(w: World, aspect = 1) {
   for (const [i, p] of w.shelters.entries()) {
     ctx.drawImage(
       cabin(i),
-      Math.round(p.x * scale - 28 * sxArt),
-      Math.round(p.y * scale - 46 * syArt),
-      Math.round(54 * sxArt),
-      Math.round(51 * syArt),
+      Math.round(p.x * scale - 28 * sizeFactor),
+      Math.round(p.y * scale - 46 * sizeFactor),
+      Math.round(54 * sizeFactor),
+      Math.round(51 * sizeFactor),
     )
   }
   ctx.save()
   ctx.translate(sx, sy)
-  ctx.scale(sxArt, syArt)
+  ctx.scale(sizeFactor, sizeFactor)
   pixels(
     -10,
     -6,

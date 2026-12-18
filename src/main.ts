@@ -128,7 +128,7 @@ function select(a?: Agent) {
   view.follow = false
   aside.hidden = !a
   if (a) {
-    view.leftInspector = view.screen(a).x > Math.max(view.w - 385, view.w / 2)
+    view.leftInspector = view.screen(a).x > Math.max(view.camera.w - 385, view.camera.w / 2)
     aside.classList.toggle('left', view.leftInspector)
     $('#options').hidden = true
     $('#details').scrollTop = 0
@@ -140,7 +140,7 @@ view.onPick = select
 click('aside .close', () => select())
 click('#follow', () => {
   view.follow = !view.follow
-  if (view.follow && view.zoom < 2) view.magnify(2 / view.zoom)
+  if (view.follow && view.camera.zoom < 2) view.magnify(2 / view.camera.zoom)
   view.draw()
   inspect()
 })
@@ -233,8 +233,8 @@ click('#day', () => {
 })
 click('#plus', () => view.magnify(1.25))
 click('#minus', () => view.magnify(0.8))
-click('#zoom', () => view.fit())
-click('#fit', () => view.fit())
+click('#zoom', () => view.reset())
+click('#fit', () => view.reset(true))
 click('#expand', async () => {
   if (document.fullscreenElement) await document.exitFullscreen()
   else await document.documentElement.requestFullscreen()
@@ -437,7 +437,7 @@ click('#seed', () => {
 })
 click('#world', () => {
   select()
-  view.fit()
+  view.reset(true)
 })
 click('dialog .close', () => dialog.close())
 dialog.onclick = (e) => {
