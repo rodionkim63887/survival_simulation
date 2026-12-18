@@ -249,6 +249,12 @@ for (const k of Object.keys(overlays) as (keyof typeof overlays)[]) {
   }
   label.append(input, k)
   $('#options').append(label)
+  if (k === 'Names') {
+    label.insertAdjacentHTML(
+      'afterend',
+      '<small class="temper"><span>Peaceful</span><span>Aggressive</span></small>',
+    )
+  }
 }
 click('#layers', () => {
   $('#options').hidden = !$('#options').hidden

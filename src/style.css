@@ -296,6 +296,15 @@ time {
   height: 32px;
   cursor: pointer;
 }
+.temper {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin: 0 0 6px 26px;
+  padding-bottom: 6px;
+  background: linear-gradient(to right, hsl(140 100% 73%), hsl(45 100% 73%), hsl(0 100% 73%)) bottom /
+    100% 3px no-repeat;
+}
 input[type='checkbox'] {
   width: 16px;
   height: 16px;

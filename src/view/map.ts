@@ -7,12 +7,18 @@ import { terrain } from './terrain.ts'
 
 export const overlays = {
   'Zone labels': true,
-  Names: false,
+  Names: true,
   'Individual IDs': false,
   'Cooperation links': false,
   'Perception radius': false,
   'Movement target': false,
   'Remembered places': false,
+}
+// Use light shades against the dark label, including at both extremes.
+export function aggressionColor(aggression: number) {
+  const level = clamp(aggression)
+  const hue = level < 0.5 ? 140 - 190 * level : 90 * (1 - level)
+  return `hsl(${hue} 100% 73%)`
 }
 export class MapView {
   canvas = document.querySelector('canvas')!
@@ -293,10 +299,11 @@ export class MapView {
       }
     }
     document.querySelector<HTMLElement>('#zones')!.hidden = !overlays['Zone labels']
-    for (const a of [...w.agents].sort((a, b) => a.y - b.y)) {
-      const { x, y } = this.screen(a)
-      const selected = a === chosen,
-        highlight = selected || a.id === this.hover
+    const visible = [...w.agents]
+      .sort((a, b) => a.y - b.y)
+      .map((a) => ({ a, ...this.screen(a), highlight: a === chosen || a.id === this.hover }))
+      .filter(({ x, y }) => x >= -15 * s && x <= this.w + 15 * s && y >= -3 * s && y <= this.h + 32 * s)
+    for (const { a, x, y, highlight } of visible) {
       ellipse({ x, y }, 12 * s, 4.5 * s, '#23391e61')
       if (highlight) {
         ellipse({ x, y }, 16 * s, 7 * s, '#fffad5', true)
@@ -314,6 +321,13 @@ export class MapView {
         Math.round(35 * s),
       )
       c.restore()
+    }
+    c.font = '800 11px "Nunito Sans Variable",sans-serif'
+    c.textAlign = 'center'
+    const labels: { x: number; top: number; width: number }[] = []
+    for (const { a, x, y, highlight } of visible.sort(
+      (a, b) => Number(b.highlight) - Number(a.highlight),
+    )) {
       if (highlight || overlays.Names || overlays['Individual IDs'] || a.plan.action === 'Rest') {
         const txt =
           [
@@ -322,16 +336,32 @@ export class MapView {
           ]
             .filter(Boolean)
             .join(' ') || 'zZ'
-        c.font = 'bold 11px "Nunito Sans Variable",sans-serif'
-        c.textAlign = 'center'
         c.fillStyle = '#1a2434ef'
         c.beginPath()
         const width = Math.ceil(c.measureText(txt).width) + 12
         const cx = clamp(x, width / 2, this.w - width / 2)
-        const top = Math.max(0, y - 32 * s - 17)
+        const above = y - 32 * s - 17
+        const below = y + 6 * s
+        const top =
+          [above, below, above - 17, below + 17].find(
+            (t) =>
+              t >= 0 &&
+              t + 16 <= this.h &&
+              !labels.some(
+                (l) => Math.abs(l.top - t) < 17 && Math.abs(l.x - cx) < (width + l.width) / 2 + 1,
+              ) &&
+              !visible.some(
+                (p) =>
+                  p.a !== a &&
+                  Math.abs(p.x - cx) < width / 2 + 10 * s &&
+                  t < p.y + 3 * s &&
+                  t + 16 > p.y - 30 * s,
+              ),
+          ) ?? clamp(above, 0, this.h - 16)
+        labels.push({ x: cx, top, width })
         c.roundRect(cx - width / 2, top, width, 16, 5)
         c.fill()
-        c.fillStyle = 'white'
+        c.fillStyle = highlight || overlays.Names ? aggressionColor(a.traits.aggression) : 'white'
         c.fillText(txt, cx, top + 12)
       }
     }
