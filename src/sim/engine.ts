@@ -184,7 +184,11 @@ export function step(w: World) {
     grow(w)
     w.growth = Math.max(0, w.growth - 1)
   }
-  for (const a of w.agents) needs(w, a)
+  for (const a of w.agents) {
+    // Sample the interval before this tick's actions can create or break a partnership.
+    if (a.partners.size) w.outcomes[a.id - 1].partneredTicks++
+    needs(w, a)
+  }
   // Rotate first mover to distribute contested resources across IDs.
   for (let i = 0; i < w.agents.length; i++) {
     const a = w.agents[(i + w.tick) % w.agents.length]
@@ -197,6 +201,7 @@ export function step(w: World) {
   }
   for (const a of w.agents)
     if (!a.health) {
+      w.outcomes[a.id - 1].death = { tick: w.tick, cause: a.cause!, aggression: a.traits.aggression }
       for (const b of w.agents) if (a.partners.has(b.id)) leave(w, a, b)
       w.counts[a.cause!]++
       record(w, 'Death', tag(a.id) + ' died · ' + a.cause, a)

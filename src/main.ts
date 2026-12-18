@@ -1,5 +1,6 @@
 import { filterEvents, eventLogText } from './view/log.ts'
 import { rosterRows, type Roster } from './view/roster.ts'
+import { survivalView } from './view/survival.ts'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/space-grotesk'
 import './style.css'
@@ -79,6 +80,11 @@ const view = new MapView(),
 let w = initialize(createWorld()),
   history = [sample(w)]
 let lastChart = 0
+let showSurvival = false
+function renderStatistics() {
+  $('#content').innerHTML = showSurvival ? survivalView(w) : charts(w, history)
+  lastChart = performance.now()
+}
 let running = false,
   speed = 1,
   last = performance.now(),
@@ -162,8 +168,7 @@ function refresh() {
   if (view.selected) inspect()
   view.draw()
   if (modal === 'Statistics' && (performance.now() - lastChart > 300 || !w.agents.length)) {
-    $('#content').innerHTML = charts(w, history)
-    lastChart = performance.now()
+    renderStatistics()
   }
   if (!w.agents.length) {
     run(false)
@@ -336,17 +341,28 @@ function open(name: 'Settings' | 'Statistics' | 'Event log' | Roster) {
   if (name === 'Living' || name === 'Dead') {
     showRoster(name, content)
   } else if (name === 'Statistics') {
-    content.innerHTML = charts(w, history)
-    filter.innerHTML = '<button id="live"></button><small>Simulation playback</small>'
-    const live = $('#live')
+    filter.innerHTML =
+      '<button id="trends">Trends</button><button id="survival">Survival &amp; combat</button><button id="live"></button>'
+    const chooseStats = (survival: boolean) => {
+      showSurvival = survival
+      $('#trends').setAttribute('aria-pressed', String(!survival))
+      $('#survival').setAttribute('aria-pressed', String(survival))
+      renderStatistics()
+      content.scrollTop = 0
+    }
+    click('#trends', () => chooseStats(false))
+    click('#survival', () => chooseStats(true))
+    chooseStats(showSurvival)
+    const live = $<HTMLButtonElement>('#live')
     const update = () => {
-      live.textContent = running ? 'Pause' : w.tick ? 'Resume' : 'Start'
+      live.disabled = !w.agents.length
+      live.textContent = live.disabled ? 'Ended' : running ? 'Pause' : w.tick ? 'Resume' : 'Start'
     }
     update()
     live.onclick = () => {
       run(!running)
       update()
-      content.innerHTML = charts(w, history)
+      renderStatistics()
     }
   } else if (name === 'Event log') {
     filter.innerHTML =

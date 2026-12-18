@@ -96,5 +96,14 @@ export function fight(w: World, a: Agent, b: Agent) {
   learn(w, loser, 'carefulness', 0.045)
   if (winner === a && !defense) learn(w, winner, 'aggression', 0.037)
   if (winner === a && a.plan.action === 'Rob' && a.plan.item) transfer(w, b, a, a.plan.item, true)
-  for (const p of [a, b]) if (!p.health) p.cause = 'Injury'
+  w.outcomes[winner.id - 1].wins++
+  // Both fighters take damage. Even the winner can die, including in a mutual kill.
+  const aggressor = defense ? b : a
+  for (const victim of [a, b]) {
+    if (victim.health) continue
+    victim.cause = 'Injury'
+    const opponent = victim === a ? b : a
+    w.outcomes[opponent.id - 1].kills++
+    w.outcomes[victim.id - 1].fatalRole = victim === aggressor ? 'Aggressor' : 'Defender'
+  }
 }

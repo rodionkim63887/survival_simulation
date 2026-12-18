@@ -180,6 +180,8 @@ export function detail(a: Agent, w: World, tab: string) {
     title('Attributes') +
     row('Strength', pct(a.strength)) +
     row('Combat experience', pct(a.experience)) +
+    row('Combat wins', w.outcomes[a.id - 1].wins) +
+    row('Kills', w.outcomes[a.id - 1].kills) +
     row('Base speed', a.speed.toFixed(1) + ' units/s') +
     row('Perception', Math.round(a.radius) + ' units')
   )

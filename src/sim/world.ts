@@ -125,6 +125,7 @@ export function createWorld(options: Partial<Config> = {}): World {
     radius,
     tick: 0,
     roster: createRoster(config.seed, config.population),
+    outcomes: Array.from({ length: config.population }, () => ({ wins: 0, kills: 0, partneredTicks: 0 })),
     agents: [],
     plants: [],
     growth: 0,

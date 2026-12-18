@@ -946,3 +946,80 @@ dialog[data-roster] article p {
     display: none;
   }
 }
+
+#filter [aria-pressed='true'] {
+  color: var(--mint);
+  background: #6be9b21a;
+}
+#live {
+  margin-left: auto;
+}
+.comparisons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 12px;
+}
+.comparisons section {
+  background: #222e3d;
+  padding: 14px;
+  border-radius: 10px;
+}
+.comparison {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.comparison .track {
+  height: 6px;
+  border-radius: 6px;
+  background: #354153;
+  overflow: hidden;
+}
+.comparison .track div {
+  height: 100%;
+  background: var(--mint);
+}
+.comparison + .comparison .track div {
+  background: #a8b6ff;
+}
+.comparisons section:first-child .comparison:first-of-type .track div {
+  background: #ff9186;
+}
+.records {
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13px;
+  text-align: right;
+}
+.records :is(th, td) {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.records :is(th, td):nth-child(-n + 2) {
+  text-align: left;
+}
+.records thead th {
+  color: var(--sub);
+  font-size: 12px;
+  position: sticky;
+  top: -17px;
+  background: #222e3d;
+}
+.records .alive {
+  color: var(--mint);
+}
+@media (max-width: 650px) {
+  .records :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+  .records :is(th, td) {
+    padding-inline: 4px;
+  }
+  #filter:has(#live) {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  #filter:has(#live) button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}

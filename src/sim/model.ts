@@ -94,6 +94,13 @@ export type Category =
   'World' | 'Combat' | 'Death' | 'Sharing' | 'Social' | 'Theft' | 'Violation' | 'Learning'
 export type Event = { tick: number; category: Category; text: string; ids: number[]; cause?: Cause }
 export type Identity = { id: number; name: string; sex: 'Female' | 'Male' }
+export type Outcome = {
+  wins: number
+  kills: number
+  partneredTicks: number
+  fatalRole?: 'Aggressor' | 'Defender'
+  death?: { tick: number; cause: Cause; aggression: number }
+}
 export type Agent = Point &
   Identity & {
     traits: Personality
@@ -140,6 +147,7 @@ export type World = {
   safe: Point
   radius: number
   roster: Identity[]
+  outcomes: Outcome[]
   agents: Agent[]
   plants: Point[]
   shelters: Point[]

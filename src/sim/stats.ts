@@ -58,3 +58,40 @@ export function sample(w: World) {
   }
   return { tick: w.tick, stats, distribution }
 }
+
+// All characters enter at tick zero. Freeze both denominators and traits at death.
+export function survivalStats(w: World) {
+  const living = new Map(w.agents.map((a) => [a.id, a]))
+  const deaths = { Aggressor: 0, Defender: 0 }
+  const cooperative = { alive: 0, total: 0 }
+  const independent = { alive: 0, total: 0 }
+  let livingAggression = 0,
+    deadAggression = 0
+  const characters = w.roster.map(({ id }) => {
+    const { wins, kills, partneredTicks, fatalRole, death } = w.outcomes[id - 1]
+    const lifetime = death?.tick ?? w.tick
+    const partnered = lifetime ? partneredTicks / lifetime : null
+    const aggression = death?.aggression ?? living.get(id)!.traits.aggression
+    if (death) {
+      deadAggression += aggression
+      if (fatalRole) deaths[fatalRole]++
+    } else livingAggression += aggression
+    if (partnered !== null) {
+      const group = partnered >= 0.5 ? cooperative : independent
+      group.total++
+      if (!death) group.alive++
+    }
+    return { id, wins, kills, partnered, aggression, death, fatalRole }
+  })
+  const dead = w.roster.length - living.size
+  return {
+    characters,
+    deaths,
+    cooperative,
+    independent,
+    aggression: {
+      living: living.size ? livingAggression / living.size : null,
+      dead: dead ? deadAggression / dead : null,
+    },
+  }
+}
