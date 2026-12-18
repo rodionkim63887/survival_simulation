@@ -1,4 +1,4 @@
-# Kinfield
+# Battle royale
 
 A local TypeScript and Canvas 2D simulation of survival and cooperation. Each run starts paused. The default world has 50 individuals and seed 48291. No model service, network API, accounts, or runtime downloads are needed.
 

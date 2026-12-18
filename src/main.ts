@@ -272,7 +272,12 @@ function log() {
     const link = document.createElement('a')
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
     link.download =
-      'kinfield-' + w.config.seed + '-tick-' + w.tick + (category || term ? '-filtered' : '') + '.txt'
+      'battle-royale-' +
+      w.config.seed +
+      '-tick-' +
+      w.tick +
+      (category || term ? '-filtered' : '') +
+      '.txt'
     link.href = url
     document.body.append(link)
     link.click()

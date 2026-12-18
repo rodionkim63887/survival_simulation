@@ -13,7 +13,7 @@ export function filterEvents(events: Event[], category: string, term: string) {
 // so a saved text file can also be imported into a spreadsheet or script.
 export function eventLogText(w: World, events: Event[], category = '', term = '') {
   const lines = [
-    '# Kinfield event log',
+    '# Battle royale event log',
     '# Seed: ' +
       w.config.seed +
       ' | End tick: ' +

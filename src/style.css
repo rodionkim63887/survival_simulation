@@ -626,7 +626,7 @@ p {
 #filter input {
   flex: 1;
 }
-@media (max-width: 920px) {
+@media (max-width: 1020px) {
   header {
     gap: 18px;
     padding: 0 14px;
@@ -644,6 +644,8 @@ p {
   #settings span {
     display: none;
   }
+}
+@media (max-width: 920px) {
   .charts {
     grid-template-columns: 1fr 1fr;
   }
