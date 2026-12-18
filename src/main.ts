@@ -39,6 +39,7 @@ import { type Agent, type Config, DT, defaults, scarcity, label } from './sim/mo
 import { createWorld } from './sim/world.ts'
 import { initialize, step } from './sim/engine.ts'
 import { sample, groups } from './sim/stats.ts'
+import { drawPortrait } from './view/portrait.ts'
 import { MapView, overlays } from './view/map.ts'
 import { clock, detail, charts, eventRows, settings } from './view/details.ts'
 
@@ -76,7 +77,9 @@ const click = (selector: string, f: () => void) => ($(selector).onclick = f)
 all('[data-i]').forEach((el) => el.replaceWith(createElement(icons[el.dataset.i as keyof typeof icons])))
 const view = new MapView(),
   dialog = $<HTMLDialogElement>('dialog'),
-  aside = $('aside')
+  aside = $('aside'),
+  portrait = $<HTMLCanvasElement>('#portrait').getContext('2d')!,
+  reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let w = initialize(createWorld()),
   history = [sample(w)]
 let lastChart = 0
@@ -114,6 +117,7 @@ function inspect() {
     view.selected = undefined
     return
   }
+  drawPortrait(portrait, a, w.tick, reducedMotion.matches)
   $('aside h2').textContent = label(w, a.id)
   $('aside small').textContent = a.sex + ' · ' + a.plan.action
   $('#follow').classList.toggle('active', view.follow)
@@ -126,9 +130,6 @@ function select(a?: Agent) {
   if (a) {
     view.leftInspector = view.screen(a).x > Math.max(view.w - 385, view.w / 2)
     aside.classList.toggle('left', view.leftInspector)
-    const portrait = view.sprite(a.id).cloneNode() as HTMLCanvasElement
-    portrait.getContext('2d')!.drawImage(view.sprite(a.id), 0, 0)
-    $('#portrait').replaceChildren(portrait)
     $('#options').hidden = true
     $('#details').scrollTop = 0
     inspect()

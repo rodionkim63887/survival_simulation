@@ -46,9 +46,7 @@ const hair = [
   ['#4c435d', '#afa7bf', '#e3deed', '#fffaf7'],
   ['#512639', '#ac4140', '#e85a43', '#ff9b59'],
 ]
-export function character(id: number, frame = 0) {
-  const c = surface(18, 21),
-    { box, pixels } = pen(c)
+export function appearance(id: number) {
   const model = (id * 7 + Math.floor(id / 5)) % 5
   const [o, b, m, h] = hair[model],
     skin = id % 7 === 0 ? '#d99062' : id % 3 === 0 ? '#f5b583' : '#ffd3a1'
@@ -65,6 +63,13 @@ export function character(id: number, frame = 0) {
     t: clothes[(id * 3 + Math.floor(id / 6)) % 10],
     p: '#433855',
   }
+  return { model, ink }
+}
+export function character(id: number, frame = 0) {
+  const c = surface(18, 21),
+    { box, pixels } = pen(c)
+  const { model, ink } = appearance(id)
+  const { o, b, m } = ink
   const up = frame ? 1 : 0
   pixels(
     4,
