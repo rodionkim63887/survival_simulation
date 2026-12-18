@@ -104,9 +104,16 @@ test('boots meet the moving hem on every walk and run frame', () => {
         }
 })
 
-for (const model of ['Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki'] as const) {
+for (const model of ['Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki', 'Akane'] as const) {
   test(model + ' uses one resting cell and keeps both breathing frames grounded', () => {
-    const [width, height] = model === 'Maki' ? [176, 100] : model === 'Tatsuya' ? [168, 120] : [144, 144]
+    const [width, height] =
+      model === 'Akane'
+        ? [200, 100]
+        : model === 'Maki'
+          ? [176, 100]
+          : model === 'Tatsuya'
+            ? [168, 120]
+            : [144, 144]
     const png = readFileSync(
       new URL('../src/view/characters/assets/' + model.toLowerCase() + '-rest.png', import.meta.url),
     )
@@ -261,8 +268,8 @@ test('Daisuke keeps his clasp on the left, with complete cape backs and alternat
       }
 })
 
-for (const model of ['Maki', 'Kazuki'] as const)
-  test(model + ' keeps the centered cape intact in all directions', () => {
+for (const model of ['Maki', 'Kazuki', 'Akane'] as const)
+  test(model + ' keeps the upper body intact in all directions', () => {
     for (const facing of directions)
       for (const clip of ['walk', 'run'] as const)
         for (let frame = 0; frame < 4; frame++) {

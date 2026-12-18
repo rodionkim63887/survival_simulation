@@ -330,9 +330,37 @@ function kazukiMaterial(sheet: Sheet, x: number, y: number, r: number, g: number
   return row < nape && locks ? 1 : 0
 }
 
+// Akane's high ponytail reaches below the scarf. Select the cool locks by
+// hue and limit the red dye to the scarf, away from fruit, skin and leather.
+function akaneMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (sheet === 'face') {
+    if (g > r + 5 && b > r + 5) return 1
+    return y > 444 && r > g + 23 && b > g - 5 ? -1 : 0
+  }
+  const row = y % frameHeight
+  const local = x % frameWidth
+  const cool = g >= r - 2 && b >= r - 19 && Math.abs(g - b) < 26 && r < 155
+  const red = r - g > 29 && g - b < (r - g) * 0.27
+  if (sheet === 'rest') {
+    if (x < 105 && cool) return 1
+    return x < 109 && y > 49 && red ? -1 : 0
+  }
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  const crouching = index === 21 || index === 24
+  if (index === 23 && local >= 130 && row > 74) return 0
+  if (index >= 21 && local > 142 && row > (crouching ? 145 : 82)) return 0
+  // The dagger tips rise alongside the ponytail during the two guards.
+  if (index === 6 && local > 158 && row + local > 256) return 0
+  if (index === 15 && ((local < 84 && row - local > 20) || (local > 157 && row > 75))) return 0
+  if (index === 16 && local > 162) return 0
+  if (cool && row < (crouching ? 136 : index === 6 && local < 100 ? 124 : 112)) return 1
+  return red && row > 78 && row < 151 ? -1 : 0
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (model === 'Akane') return akaneMaterial(sheet, x, y, r, g, b)
   if (model === 'Kazuki') return kazukiMaterial(sheet, x, y, r, g, b)
   if (model === 'Maki') return makiMaterial(sheet, x, y, r, g, b)
   if (model === 'Daisuke') return daisukeMaterial(sheet, x, y, r, g, b)
@@ -417,6 +445,7 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
     Saori: [196, portrait ? 112 : 135],
     Maki: [portrait ? 125 : 117, portrait ? 145 : 125],
     Kazuki: [portrait ? 77 : 82, 151],
+    Akane: [portrait ? 91 : 74, portrait ? 81 : 95],
     Daisuke: [190, portrait ? 72 : 82],
     Ryota: [portrait ? 117 : 136, portrait ? 97 : 91],
     Tatsuya: [portrait ? 165 : 156, portrait ? 79 : sheet === 'rest' ? 96 : 105],

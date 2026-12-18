@@ -7,7 +7,7 @@ import { createWorld } from '../src/sim/world.ts'
 test('each model uses all 64 seeded combinations before repeating, independently of the simulation', () => {
   const w = createWorld(),
     other = createWorld()
-  const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki'].flatMap(
+  const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki', 'Akane'].flatMap(
     (name, index) =>
       Array.from({ length: 65 }, (_, i) => ({
         id: index * 65 + i + 1,
@@ -21,7 +21,7 @@ test('each model uses all 64 seeded combinations before repeating, independently
   const colors = castColors(w.config.seed, roster)
   assert.deepEqual(colors, castColors(w.config.seed, roster))
   assert.notDeepEqual(colors, castColors(w.config.seed + 1, roster))
-  for (const first of [1, 66, 131, 196, 261, 326, 391]) {
+  for (const first of [1, 66, 131, 196, 261, 326, 391, 456]) {
     const pairs = new Set(Array.from({ length: 64 }, (_, i) => JSON.stringify(colors.get(first + i))))
     assert.equal(pairs.size, 64)
     assert.ok(pairs.has(JSON.stringify(colors.get(first + 64))))
@@ -50,10 +50,11 @@ test('namesakes have no special palette and can change both colors with the seed
     { id: 5, sex: 'Male', name: 'Tatsuya' },
     { id: 6, sex: 'Male', name: 'Ryota' },
     { id: 7, sex: 'Male', name: 'Daisuke' },
+    { id: 8, sex: 'Female', name: 'Akane' },
   ] as const
   const renamed = roster.map((a, i) => ({
     ...a,
-    name: ['Mai', 'Nao', 'Aya', 'Hiro', 'Eiji', 'Akio', 'Koji'][i],
+    name: ['Mai', 'Nao', 'Aya', 'Hiro', 'Eiji', 'Akio', 'Koji', 'Reina'][i],
   }))
   assert.deepEqual(roster.map(modelFor), renamed.map(modelFor))
   const casts = Array.from({ length: 12 }, (_, seed) => {
@@ -229,4 +230,32 @@ test('Kazuki keeps spectacles, staff and book separate from dark hair and gold c
   const book = 144 * 111 + 64
   seated.set([102, 78, 70, 255], 4 * book)
   assert.equal(dyeMask('Kazuki', 'rest', seated, 144)[book], 0)
+})
+
+test('Akane dyes her ponytail and scarf independently of steel, earrings, skin and supplies', () => {
+  const width = 9 * 240
+  const pixels = new Uint8ClampedArray(width * 624 * 4)
+  const samples = [
+    // Cell, local coordinates, red, green, blue
+    [3, 92, 56, 70, 80, 78],
+    [6, 91, 46, 104, 112, 101],
+    [3, 119, 100, 173, 78, 66],
+    [9, 120, 120, 112, 55, 46],
+    [3, 115, 76, 247, 176, 115],
+    [3, 87, 83, 240, 168, 49],
+    [15, 68, 96, 125, 127, 128],
+    [6, 178, 94, 125, 127, 128],
+    [23, 135, 91, 187, 48, 42],
+    [26, 151, 87, 104, 112, 114],
+  ]
+  const points = samples.map(([cell, x, y, r, g, b]) => {
+    const p = (Math.floor(cell / 9) * 208 + y) * width + (cell % 9) * 240 + x
+    pixels.set([r, g, b, 255], p * 4)
+    return p
+  })
+  const mask = dyeMask('Akane', 'poses', pixels, width)
+  assert.deepEqual(
+    points.map((p) => Math.sign(mask[p])),
+    [1, 1, -1, -1, 0, 0, 0, 0, 0, 0],
+  )
 })

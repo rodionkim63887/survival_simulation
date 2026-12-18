@@ -10,6 +10,7 @@ const landmarks = {
   Yumi: { center: 231, eye: 232, gap: 60, lid: 300, mouth: [232, 387], skin: '#ffe5cf' },
   Saori: { center: 256, eye: 260, gap: 56, lid: 282, mouth: [257, 362], skin: '#ffe4cb' },
   Maki: { center: 256, eye: 257, gap: 67, lid: 289, mouth: [257, 378], skin: '#ffead8' },
+  Akane: { center: 234, eye: 231, gap: 57, lid: 317, mouth: [238, 393], skin: '#f7be98' },
   Kazuki: { center: 254, eye: 254, gap: 56, lid: 273, mouth: [254, 370], skin: '#ffe5ce' },
   Tatsuya: { center: 251, eye: 251, gap: 54, lid: 264, mouth: [253, 367], skin: '#f6c194' },
   Daisuke: { center: 258, eye: 259, gap: 58, lid: 281, mouth: [260, 385], skin: '#ffead6' },
@@ -71,6 +72,7 @@ export function face(
         c.fillRect(x - 36, y - 24, 72, closed ? 45 : 19)
       } else if (narrowEyes) c.fillRect(x - 43, y - 19, 88, closed ? 40 : 16)
       else if (ryota) c.fillRect(x - 36, y - 27, 72, closed ? 57 : 22)
+      else if (model === 'Akane') c.fillRect(x - 38, y - 32, 76, closed ? 61 : 28)
       else if (model === 'Maki') c.fillRect(x - 39, y - 36, 78, closed ? 74 : 31)
       else c.fillRect(x - 38, y - 34, 76, closed ? 71 : 29)
       const curve = smile ? -8 : 6
@@ -94,7 +96,7 @@ export function face(
     c.quadraticCurveTo(x + 2, y + 2, x + 26, y - 2)
     c.quadraticCurveTo(x + 2, y + 9, x - 22, y - 2)
     c.fill()
-  } else if (smile || rest || tired || fight || fear || mood === 'Eating') {
+  } else if (smile || (rest && model !== 'Akane') || tired || fight || fear || mood === 'Eating') {
     c.fillStyle = skin
     if (narrowEyes || ryota) c.fillRect(x - 36, y - 7, 72, 20)
     else c.fillRect(x - 28, y - 10, 56, 25)

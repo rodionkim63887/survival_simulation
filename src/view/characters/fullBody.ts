@@ -8,6 +8,7 @@ const restingSizes = {
   Daisuke: [144, 144],
   Kazuki: [144, 144],
   Maki: [176, 100],
+  Akane: [200, 100],
 } as const
 export function usesFullBody(model: Model): model is keyof typeof restingSizes {
   return model in restingSizes
@@ -66,8 +67,8 @@ function drawing({ clip, facing, frame }: Pose) {
 export function poseCells(model: keyof typeof restingSizes, pose: Pose) {
   const { facing, clip, frame } = pose
   const index = drawing(pose)
-  // Centered cape clasps allow the whole drawing to be mirrored.
-  if (model === 'Maki' || model === 'Kazuki') return [index]
+  // Centered capes and Akane’s matching daggers allow whole drawings to be mirrored.
+  if (model === 'Maki' || model === 'Kazuki' || model === 'Akane') return [index]
   const moving = clip === 'walk' || clip === 'run'
   if (!moving && clip !== 'idle' && clip !== 'offer' && clip !== 'hit') return [index]
   const angle = Math.abs(facing)
@@ -159,7 +160,7 @@ export function drawFullBody(
     }
   } else if (moving && facing === 4 && frame === 3) {
     // Alternate the trailing foot below the hem, leaving the pack in place.
-    const hem = model === 'Kazuki' ? 134 : 152
+    const hem = model === 'Kazuki' || model === 'Akane' ? 134 : 152
     part(index, 0, hem)
     part(index, hem, frameHeight, -1)
   } else part(index, 0, frameHeight)
