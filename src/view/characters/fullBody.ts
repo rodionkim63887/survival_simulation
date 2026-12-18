@@ -55,31 +55,92 @@ function drawing({ clip, facing, frame }: Pose) {
   }
 }
 
-export function poseOrigin(pose: Pose) {
+// Keep the strap on the wearer's left shoulder. The diagonal drawings
+// disagree about which shoulder carries the bag, even before mirroring.
+export function poseCells(pose: Pose) {
+  const { facing, clip, frame } = pose
   const index = drawing(pose)
+  const moving = clip === 'walk' || clip === 'run'
+  if (!moving && clip !== 'idle' && clip !== 'offer' && clip !== 'hit') return [index]
+  const angle = Math.abs(facing)
+  const step = moving ? frame : 0
+  if (angle === 1) return [index, steps[0][facing < 0 ? (4 - step) % 4 : step]]
+  if (angle === 3) return [index, steps[4][step]]
+  if (facing === -2) return [index, 4]
+  return [index]
+}
+
+export function cellOrigin(index: number) {
   return { x: (index % columns) * frameWidth, y: Math.floor(index / columns) * frameHeight }
 }
 
-export function drawFullBody(c: Ctx, sheet: CanvasImageSource, pose: Pose) {
+export function drawFullBody(
+  c: Ctx,
+  sheet: CanvasImageSource,
+  model: keyof typeof restingSizes,
+  pose: Pose,
+) {
   const { clip, facing, frame } = pose
-  const { x, y } = poseOrigin(pose)
+  const [index, torso] = poseCells(pose)
   const moving = clip === 'walk' || clip === 'run'
   const recoil = clip === 'hit' ? [-7, -3][frame] : 0
   const windup = clip === 'attack' && frame === 1 ? -4 : 0
   const lift = moving && frame % 2 === 0 ? (clip === 'run' ? 5 : 2) : 0
   const breath = clip === 'idle' || clip === 'guard' ? frame * 2 : 0
   c.save()
-  if (moving && facing === 4 && frame === 3) c.scale(-1, 1)
-  c.drawImage(
-    sheet,
-    x,
-    y,
-    frameWidth,
-    frameHeight,
-    -frameWidth / 2 + recoil + windup,
-    -192 - lift + breath,
-    frameWidth,
-    frameHeight - breath,
-  )
+  c.translate(recoil + windup, -192 - lift + breath)
+  if (breath) c.scale(1, (frameHeight - breath) / frameHeight)
+  function part(id: number, top: number, end: number, scale = 1) {
+    const { x, y } = cellOrigin(id)
+    c.save()
+    c.scale(scale, 1)
+    c.drawImage(sheet, x, y + top, frameWidth, end - top, -frameWidth / 2, top, frameWidth, end - top)
+    c.restore()
+  }
+  if (torso !== undefined) {
+    if (facing === -2) {
+      // In left profile the strap crosses the near sleeve. Use the
+      // matching shoulder from cell 4, keeping the original arm swing.
+      part(index, 0, frameHeight)
+      const extended = index === 0 || index === 19 || index === 2
+      c.save()
+      c.translate(index === 19 ? -4 : index === 18 ? 4 : 0, index === 19 ? 3 : 0)
+      c.scale(0.84, 1)
+      c.beginPath()
+      c.moveTo(-34, 80)
+      c.lineTo(-12, 80)
+      c.lineTo(19, 92)
+      c.lineTo(21, 116)
+      c.lineTo(extended ? -12 : 0, 116)
+      c.lineTo(-11, 99)
+      c.lineTo(-34, 100)
+      c.closePath()
+      c.clip()
+      part(torso, 80, 118)
+      c.restore()
+
+      // Ryota's long strides expose the opposite hip beneath his elbow.
+      // Continue the plain tunic from the same donor down to the trim.
+      if (model === 'Ryota' && extended) {
+        const { x, y } = cellOrigin(torso)
+        const left = index === 19 ? -23 : -19
+        c.drawImage(sheet, x + 105, y + 118, 14, 26, left, 119, 21, 24)
+      }
+    } else {
+      // Keep the directional head, jaw and legs. The front/back tunic
+      // supplies the matching arm swing and overlaps the thighs.
+      part(index, index === 11 ? 144 : index === 5 ? 152 : 149, frameHeight)
+      part(torso, 78, index === 5 ? 152 : 150, Math.sign(facing) * 0.94)
+      part(index, 0, 79)
+      if (Math.abs(facing) === 1) {
+        const { x, y } = cellOrigin(index)
+        c.drawImage(sheet, x + 112, y + 79, 38, 6, -8, 79, 38, 6)
+      }
+    }
+  } else if (moving && facing === 4 && frame === 3) {
+    // Alternate the trailing foot below the hem, leaving the pack in place.
+    part(index, 0, 152)
+    part(index, 152, frameHeight, -1)
+  } else part(index, 0, frameHeight)
   c.restore()
 }

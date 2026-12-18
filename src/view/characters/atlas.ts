@@ -1,7 +1,7 @@
 import { dyeMask, tint, type Palette, type Sheet } from './palette.ts'
 import { surface } from '../art.ts'
 import type { Model, Pose } from './motion.ts'
-import { frameWidth, frameHeight, poseOrigin, usesFullBody } from './fullBody.ts'
+import { frameWidth, frameHeight, cellOrigin, poseCells, usesFullBody } from './fullBody.ts'
 export type Featured = Exclude<Model, 'Traveler'>
 type Art = Record<'face' | 'rest', (colors: Palette) => CanvasImageSource> & {
   poses: (colors: Palette, pose: Pose) => CanvasImageSource
@@ -36,15 +36,17 @@ export function variants(model: Featured, kind: Sheet, source: HTMLImageElement)
   const cache = new WeakMap<Palette, HTMLCanvasElement>()
   return (colors: Palette, pose?: Pose) => {
     // A full 27-pose sheet costs over 5 MiB per palette. Only prepare
-    // the requested cell on the shared canvas. MapView immediately copies
+    // the requested cells on the shared canvas. MapView immediately copies
     // it into its bounded sprite cache before rendering the next villager.
     if (usesFullBody(model) && kind === 'poses' && pose) {
-      const { x, y } = poseOrigin(pose)
-      for (let row = y; row < y + frameHeight; row++) {
-        const start = row * width + x
-        tint(image.data, mask, colors, start, start + frameWidth)
+      for (const index of poseCells(pose)) {
+        const { x, y } = cellOrigin(index)
+        for (let row = y; row < y + frameHeight; row++) {
+          const start = row * width + x
+          tint(image.data, mask, colors, start, start + frameWidth)
+        }
+        c.putImageData(image, 0, 0, x, y, frameWidth, frameHeight)
       }
-      c.putImageData(image, 0, 0, x, y, frameWidth, frameHeight)
       return c.canvas
     }
     const existing = cache.get(colors)

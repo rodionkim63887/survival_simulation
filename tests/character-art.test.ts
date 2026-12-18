@@ -8,23 +8,34 @@ import type { Pose } from '../src/view/characters/motion.ts'
 
 const directions = [0, 1, 2, 3, 4, -3, -2, -1] as const
 
-// Track vertical canvas transforms so the joins are tested in screen space.
-function slices(model: Featured, pose: Pose) {
-  let y = 0,
+// Track canvas transforms so the gear and joins are tested in screen space.
+function slices(model: Featured, pose: Pose, sheaths: number[] = []) {
+  let origin = 0,
+    horizontal = 1,
+    y = 0,
     scale = 1
-  const stack: [number, number][] = []
-  const draws: { x: number; top: number; bottom: number; start: number; end: number }[] = []
+  const stack: [number, number, number, number][] = []
+  const draws: {
+    flipped: boolean
+    x: number
+    top: number
+    bottom: number
+    start: number
+    end: number
+  }[] = []
   const ctx = {
     save() {
-      stack.push([y, scale])
+      stack.push([origin, horizontal, y, scale])
     },
     restore() {
-      ;[y, scale] = stack.pop()!
+      ;[origin, horizontal, y, scale] = stack.pop()!
     },
-    scale(_: number, sy: number) {
+    scale(sx: number, sy: number) {
+      horizontal *= sx
       scale *= sy
     },
-    translate(_: number, dy: number) {
+    translate(dx: number, dy: number) {
+      origin += dx * horizontal
       y += dy * scale
     },
     drawImage(
@@ -38,9 +49,18 @@ function slices(model: Featured, pose: Pose) {
       _dw: number,
       dh: number,
     ) {
-      draws.push({ x, top, bottom: top + h, start: y + dy * scale, end: y + (dy + dh) * scale })
+      draws.push({
+        flipped: horizontal < 0,
+        x,
+        top,
+        bottom: top + h,
+        start: y + dy * scale,
+        end: y + (dy + dh) * scale,
+      })
     },
-    rotate() {},
+    rotate() {
+      sheaths.push(origin)
+    },
     beginPath() {},
     moveTo() {},
     lineTo() {},
@@ -104,7 +124,7 @@ for (const model of ['Tatsuya', 'Ryota'] as const) {
     }
   })
 
-  test(model + ' uses intact sprite cells and a three-pose one-handed attack in every direction', () => {
+  test(model + ' keeps interaction cells intact and uses three attack poses in every direction', () => {
     for (const facing of directions) {
       const frames = (clip: Pose['clip'], count = 2) =>
         Array.from({ length: count }, (_, frame) => {
@@ -121,12 +141,74 @@ for (const model of ['Tatsuya', 'Ryota'] as const) {
       const guard = Math.abs(facing) >= 3 ? 15 : 6
       assert.deepEqual(frames('attack', 4), [guard, guard, guard + 1, guard + 2])
       assert.deepEqual(frames('guard'), [guard, guard])
-      for (const clip of ['walk', 'run'] as const) assert.ok(new Set(frames(clip, 4)).size > 1)
       assert.equal(frames('gather')[1], frames('eat')[0])
       assert.equal(frames('fill')[1], frames('drink')[0])
     }
   })
 }
+
+test('straps stay on the left shoulder while feet alternate in all eight directions', () => {
+  for (const model of ['Tatsuya', 'Ryota'] as const)
+    for (const facing of directions)
+      for (const clip of ['walk', 'run', 'idle'] as const) {
+        const feet = new Set<string>()
+        for (let frame = 0; frame < (clip === 'idle' ? 2 : 4); frame++) {
+          const pose = { clip, facing, frame }
+          const parts = slices(model, pose)
+          const covers = (row: number) =>
+            parts.filter(
+              (p) => p.top % cell.height <= row && (p.top % cell.height) + p.bottom - p.top > row,
+            )
+          const cellOf = (p: (typeof parts)[number]) =>
+            Math.floor(p.top / cell.height) * 9 + Math.floor(p.x / cell.width)
+          // A profile overlay can cover the original strap.
+          const shoulder = covers(95).at(-1)!
+          const expected =
+            facing === -2
+              ? [4]
+              : facing === 2
+                ? [18, 0, 1, 2, 19]
+                : Math.abs(facing) < 2
+                  ? [3, 12, 13]
+                  : [9, 10]
+          assert.ok(expected.includes(cellOf(shoulder)))
+          assert.equal(shoulder.flipped, facing === -2)
+          const foot = covers(175)[0]
+          feet.add(cellOf(foot) + '/' + foot.flipped)
+          if (facing === 4) assert.equal(foot.flipped, frame === 3)
+        }
+        if (clip !== 'idle') assert.ok(feet.size > 1)
+      }
+})
+
+test('sheathed swords stay on the left hip through turns, long strides and stops', () => {
+  for (const model of ['Yumi', 'Saori'] as const)
+    for (const facing of directions)
+      for (const clip of ['walk', 'run', 'idle'] as const)
+        for (let frame = 0; frame < (clip === 'idle' ? 2 : 4); frame++) {
+          const hips: number[] = []
+          const parts = slices(model, { clip, facing, frame }, hips)
+          const profile = parts.some(
+            (p) => Math.floor(p.x / 160) === 1 && p.top < 100 && p.bottom >= 165,
+          )
+          if (profile) {
+            // Original left profile includes a scabbard. Only the right profile covers it.
+            assert.equal(
+              parts.some((p) => Math.floor(p.x / 160) === 2 && p.top === 109),
+              facing === 2,
+            )
+            assert.equal(hips.length, 0)
+          } else if (facing === 2) assert.equal(hips.length, 0)
+          else {
+            assert.equal(hips.length, 1)
+            const side = hips[0] - cell.footX
+            if (Math.abs(facing) >= 3) assert.ok(side < 0)
+            else if (facing === -2 || (facing === -1 && frame % 2 && clip !== 'idle'))
+              assert.ok(Math.abs(side) < 6)
+            else assert.ok(side > 0)
+          }
+        }
+})
 
 test('two narrow sleep letters animate in place and loop on either side of the character', () => {
   function frame(time: number, side: number) {

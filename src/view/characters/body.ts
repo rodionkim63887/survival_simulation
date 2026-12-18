@@ -85,6 +85,42 @@ function withoutBlade(c: Ctx) {
   c.clip()
 }
 
+// Same leather sheath as the left profile, seen at a narrower angle.
+// The front drawings already include the pouch that covers its top.
+function scabbard(c: Ctx, x: number, y: number, pouch: boolean, tilt: number) {
+  c.save()
+  c.translate(x, y)
+  c.scale(2, 2)
+  const { pixels, box } = pen(c)
+  const leather = { o: '#301e21', d: '#49302b', m: '#775041', l: '#986e53', g: '#d8a05e' }
+  c.save()
+  c.rotate(tilt)
+  box(-2, 0, 5, 14, leather.o)
+  box(-1, 0, 3, 14, leather.m)
+  box(-1, 0, 1, 14, leather.d)
+  box(1, 0, 1, 9, leather.l)
+  pixels(-1, 14, ['ogo', '.o.'], leather)
+  c.restore()
+  if (pouch)
+    pixels(
+      -3,
+      -2,
+      [
+        '.ooooo.',
+        'odmmllo',
+        'omllllo',
+        'odmmmoo',
+        'oodgodo',
+        'odooomo',
+        'odmmmmo',
+        'odmmmoo',
+        '.ooooo.',
+      ],
+      leather,
+    )
+  c.restore()
+}
+
 function drawDress(
   c: Ctx,
   sheet: CanvasImageSource,
@@ -155,7 +191,12 @@ function drawDress(
   // Rear views always use the complete back, including both braids.
   const head = [front, armed, profile, rear, rear][angle]
   const top = head !== base ? 80 : 0
+  // The front and idle drawings already have the belt pouch on the
+  // wearer's left. Mirror the head and feet independently of the belt.
+  c.save()
+  if (base === idle && facing < 0) c.scale(-1, 1)
   part(base, 21, top, 118, seam - top)
+  c.restore()
   if (top) part(head, 30, 0, 100, 82)
   if (model === 'Saori' && base === idle) part(armed, 38, 76, 22, 34)
   if (model === 'Saori' && head === profile && base !== profile) part(base, 49, 74, 18, 19)
@@ -166,6 +207,36 @@ function drawDress(
     part(armed, 86, 133, 14, 10)
   }
   c.restore()
+
+  if (!ready) {
+    if (base === profile && facing > 0) {
+      // The right side faces us. Replace just the exposed leather with
+      // matching skirt folds, tracing around the cuff and knuckles.
+      c.save()
+      c.scale(-1, 1)
+      c.beginPath()
+      c.moveTo(-16, 109)
+      c.lineTo(-4, 109)
+      c.lineTo(-4, 119)
+      c.lineTo(-8, 125)
+      c.lineTo(-6, 133)
+      c.lineTo(13, 135)
+      c.lineTo(13, 159)
+      c.lineTo(-16, 159)
+      c.closePath()
+      c.clip()
+      part(rear, 64, 109, 29, 50)
+      c.restore()
+    } else if (base !== profile) {
+      c.save()
+      if (facing < 0) c.scale(-1, 1)
+      if (base === rear) scabbard(c, -15, 115, true, 0.12)
+      else if (base === front || base === idle) scabbard(c, base === front ? 18 : 20, 123, false, -0.1)
+      else if (facing < 0) scabbard(c, base === armed ? 1 : -3, 115, true, -0.23)
+      else if (angle === 1) scabbard(c, 16, 120, false, 0.05)
+      c.restore()
+    }
+  }
   if (ready && angle < 3) {
     c.save()
     c.translate(15, 116)
@@ -204,7 +275,7 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
   const bounce = walking && frame % 2 === 0 ? (clip === 'run' ? 6 : 4) : 0
   const offset = gather ? 5 + frame * 5 : guard ? 4 + frame * 2 : clip === 'idle' ? frame * 2 : -bounce
   if (usesFullBody(model)) {
-    drawFullBody(c, sheet, pose)
+    drawFullBody(c, sheet, model, pose)
     c.translate(0, -187)
   } else {
     c.translate(lean, offset - 187)
