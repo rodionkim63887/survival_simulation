@@ -44,6 +44,10 @@ export function eventRows(events: Event[]) {
     events
       .map((e) => {
         const { day, time } = clock(e.tick)
+        const message =
+          e.category === 'Combat'
+            ? e.text.replace(/^(.+ and )(won|lost)$/, '<b>$1<span class="$2">$2</span></b>')
+            : e.text
         return (
           '<div class="entry"><small>' +
           day +
@@ -56,7 +60,7 @@ export function eventRows(events: Event[]) {
           '">' +
           e.category +
           '</strong><div>' +
-          e.text +
+          message +
           '</div></div>'
         )
       })

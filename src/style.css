@@ -576,6 +576,10 @@ p {
 .entry div {
   margin-top: 4px;
 }
+.entry .won {
+  color: var(--mint);
+}
+.entry .lost,
 .entry .Combat,
 .red,
 .entry .Death,

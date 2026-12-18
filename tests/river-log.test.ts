@@ -17,6 +17,24 @@ import { decide, initialize, step } from '../src/sim/engine.ts'
 import { fight } from '../src/sim/combat.ts'
 import { advance, dryTarget, constrain } from '../src/sim/navigation.ts'
 import { eventLogText, filterEvents } from '../src/view/log.ts'
+import { eventRows } from '../src/view/details.ts'
+
+test('combat results describe the first fighter and color only the outcome in the UI', () => {
+  for (const outcome of ['won', 'lost'] as const) {
+    const w = createWorld({ population: 2, combatNoise: 0 })
+    const [a, b] = w.agents
+    Object.assign(a, { x: 100, y: 100, strength: outcome === 'won' ? 1 : 0 })
+    Object.assign(b, { x: 125, y: 100, strength: 1 - a.strength })
+    a.plan = { action: 'Attack', other: b.id, score: 1, why: 'Test' }
+    fight(w, a, b)
+    const events = filterEvents(w.events, 'Combat', outcome)
+    const prefix = label(w, a.id) + ' attacked ' + label(w, b.id) + ' and '
+    assert.equal(events.length, 1)
+    assert.equal(events[0].text, prefix + outcome)
+    assert.ok(eventRows(events).includes(prefix + `<span class="${outcome}">${outcome}</span>`))
+    assert.ok(eventLogText(w, events).endsWith(prefix + outcome + '\n'))
+  }
+})
 
 test('every individual knows a bank at tick zero without revealing distant food or neighbors', () => {
   const w = initialize(createWorld({ perception: 45 }))

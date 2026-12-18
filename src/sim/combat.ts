@@ -86,7 +86,10 @@ export function fight(w: World, a: Agent, b: Agent) {
   record(
     w,
     'Combat',
-    tag(a.id) + (defense ? ' countered ' : ' attacked ') + tag(b.id) + ' · ' + tag(winner.id) + ' won',
+    tag(a.id) +
+      (defense ? ' countered ' : ' attacked ') +
+      tag(b.id) +
+      (winner === a ? ' and won' : ' and lost'),
     a,
     b,
   )
