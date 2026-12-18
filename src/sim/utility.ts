@@ -13,6 +13,7 @@ import {
 } from './model.ts'
 import { dryTarget, travelDistance } from './navigation.ts'
 import { type Sight, reliability } from './perception.ts'
+import { foodProspect } from './foraging.ts'
 
 // The chooser receives only personal state, observations and a seeded noise source.
 export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
@@ -45,25 +46,36 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       ' · noise +' +
       jitter.toFixed(3) +
       context
-    options.push({ action, score, breakdown, why, target: target && pos(target), other, item })
+    const plan: Plan = { action, score, breakdown, why, target: target && pos(target), other, item }
+    options.push(plan)
+    return plan
   }
-  function destination(away?: Point) {
+  function destination(away?: Point, scouting = false) {
     let best = pos(a),
       high = -Infinity
     const visited = a.memory.filter((m) => m.kind === 'visited')
     for (let k = 0; k < 9; k++) {
       const theta = r() * Math.PI * 2,
-        d = a.radius * (0.65 + 1.45 * r())
+        d = scouting ? s.width * (0.22 + 0.54 * r()) : a.radius * (0.65 + 1.45 * r())
       const p = dryTarget(s, {
         x: clamp(a.x + Math.cos(theta) * d, 18, s.width - 18),
         y: clamp(a.y + Math.sin(theta) * d, 24, s.height - 18),
       })
+      const range = scouting ? s.width * 0.38 : 150
       const novelty = visited.reduce(
-        (v, m) => Math.min(v, dist(p, m) / 150 + 1 - reliability(m, s.tick)),
+        (v, m) => Math.min(v, dist(p, m) / range + 1 - reliability(m, s.tick)),
         1,
       )
+      // Probe beyond familiar ground, especially near places that yielded food.
+      const nearbyFood = scouting
+        ? a.foodAreas.reduce(
+            (v, m) => Math.max(v, foodProspect(m, s.tick) * clamp(1 - dist(p, m) / (a.radius * 3))),
+            0,
+          )
+        : 0
       const value =
-        novelty * t.curiosity +
+        novelty * (t.curiosity + (scouting ? 0.55 : 0)) +
+        nearbyFood * 0.55 +
         (0.3 * dist(p, a)) / d -
         risk(p) * t.carefulness +
         (away ? dist(p, away) / 150 : 0) +
@@ -76,10 +88,7 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
     return best
   }
   const roam =
-    a.plan.target &&
-    a.moving &&
-    ['Explore', 'Search for food', 'Search for water'].includes(a.plan.action) &&
-    dist(a, a.plan.target) > 12
+    a.plan.target && a.moving && a.plan.action === 'Explore' && dist(a, a.plan.target) > 12
       ? a.plan.target
       : destination()
   offer(
@@ -107,10 +116,56 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       }))
       .sort((x, y) => y.value - x.value)[0]?.m
   }
+  function foodSearch() {
+    const plant = bestPlace('food')
+    const confidence = plant ? reliability(plant, s.tick) : 0
+    const previous = a.plan.item === 'food' && a.plan.scouting && a.plan.target
+    const exploring = previous && dist(a, previous) > 20
+    let value = exploring ? 0.4 : 0.14 + t.curiosity * 0.095
+    let best
+    for (const area of a.foodAreas) {
+      if (dist(area, a) <= a.radius * 0.65) continue
+      const score =
+        foodProspect(area, s.tick) / (1 + travelDistance(s, a, area) / 850) -
+        risk(area) * t.carefulness * 0.5
+      if (score > value) {
+        value = score
+        best = area
+      }
+    }
+    if (plant && confidence > (best ? value : 0.28))
+      return {
+        target: plant,
+        confidence,
+        why:
+          (plant.source ? 'Tip from ' + tag(plant.source) : 'Remembered food') +
+          ' · ' +
+          Math.round(100 * confidence) +
+          '% confidence',
+      }
+    if (best)
+      return {
+        target: best,
+        why:
+          'Productive food area' +
+          (best.source ? ' via ' + tag(best.source) : '') +
+          ' · ' +
+          Math.round(100 * foodProspect(best, s.tick)) +
+          '% prospect',
+      }
+    const helper = s.people.find((b) => b.helpingMe && b.destination && dist(a, b.destination) > 25)
+    if (helper && a.food < 0.66 && !a.bag.food)
+      return {
+        target: helper.destination!,
+        why: 'Joint food search with ' + tag(helper.id),
+        scouting: true,
+      }
+    const target = exploring ? previous : destination(undefined, true)
+    return { target, why: 'Scouting unfamiliar ground for food', scouting: true }
+  }
   for (const item of ['food', 'water'] as const) {
     const need = 1 - a[item],
-      stock = a.bag[item],
-      m = bestPlace(item)
+      stock = a.bag[item]
     const available = item === 'water' ? s.water : s.plants.some((p) => dist(a, p) < 19)
     if (stock > 0)
       offer(
@@ -127,7 +182,10 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
     if (available) {
       offer(
         'Collect',
-        0.96 + 0.25 * space + (stock ? 0 : 2.4 * need ** 2),
+        0.96 +
+          0.25 * space +
+          (stock ? 0 : 2.4 * need ** 2) +
+          (item === 'water' && !stock ? 0.65 * shortage : 0),
         'Stock up on ' + item + ' · carrying ' + stock + '/' + s.capacity,
         undefined,
         undefined,
@@ -136,28 +194,33 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
     } else {
       // Budget for reaching a source, including the extra uncertainty of
       // scouting for food. Carried servings buy time for other activities.
-      const distance = m ? travelDistance(s, a, m) : 3 * a.radius
+      const search = item === 'food' ? foodSearch() : undefined
+      const m = search?.target ?? bestPlace('water')!
+      const distance = travelDistance(s, a, m)
       const travelLoss = (s.depletion[item] * distance) / walkingSpeed(a)
       const projected = clamp(need + travelLoss - serving * stock)
-      const opportunity = m ? clamp(1 - distance / 240) : 0
+      const opportunity = search?.scouting ? 0 : clamp(1 - distance / 240)
       const reserve = 0.08 + 0.23 * space + (stock ? 0 : 0.13) + 0.45 * opportunity
-      const drive = reserve + 2.1 * projected ** 2 + (stock ? 0 : 0.32 * need ** 2)
-      offer(
+      // Do not let a speculative search drown out a time-critical trip to
+      // the river, or keep reversing course as the two travel costs change.
+      const urgentWater = item === 'water' && !stock ? clamp((projected - 0.72) / 0.25) : 0
+      const drive =
+        reserve +
+        2.1 * projected ** 2 +
+        (stock ? 0 : 0.32 * need ** 2) +
+        0.86 * urgentWater +
+        0.35 * (search?.confidence ?? 0) +
+        (a.moving && a.plan.action === 'Search for ' + item ? 0.2 : 0)
+      const trip = offer(
         item === 'food' ? 'Search for food' : 'Search for water',
         drive,
-        m === s.bank
-          ? 'Known riverbank'
-          : m
-            ? (m.source ? 'Tip from ' + tag(m.source) : 'Remembered ' + item) +
-              ' · ' +
-              Math.round(100 * reliability(m, s.tick)) +
-              '% confidence'
-            : 'No known source · scouting',
-        m ?? roam,
+        search?.why ?? (m === s.bank ? 'Known riverbank' : 'Remembered riverbank'),
+        m,
         undefined,
         item,
         ` · carrying ${stock}/${s.capacity} · estimated travel cost ${Math.round(travelLoss * 100)} pts`,
       )
+      if (search?.scouting) trip.scouting = true
     }
   }
   const shelter = bestPlace('shelter')
@@ -176,11 +239,17 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
   const pressure = Math.max(shortage, 1 - a.energy, 1 - a.health, a.fear, danger * t.carefulness)
   const availableForTravel = 1 - clamp((pressure - 0.32) / 0.48)
   const lastEnemy = s.tick < a.alarmUntil ? a.attackedBy : undefined
+  const foodTrip = options.find((p) => p.action === 'Search for food')
+  const desperation = a.bag.food ? 0 : clamp((0.58 - a.food) / 0.54)
   for (const b of s.people) {
     const { l, ally, id } = b,
       d = travelDistance(s, a, b),
       nearby = clamp(1 - d / a.radius)
     const bond = l.trust * 0.55 + l.affinity * 0.3 + l.familiarity * 0.15
+    const foodHelp =
+      (l.foodNeed ?? 0) *
+      (0.2 + 0.54 * t.loyalty + 0.32 * t.sociability + 0.48 * bond) *
+      clamp((0.85 - pressure) / 0.4)
     const relative =
       a.strength -
       b.strength +
@@ -208,7 +277,22 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
         )
     }
     if (ally) {
-      if (b.destination && ['Search for food', 'Search for water', 'Explore'].includes(b.task!))
+      if (foodHelp && !a.bag.food && foodTrip) {
+        const together =
+          foodTrip.scouting &&
+          b.task === 'Search for food' &&
+          b.destination &&
+          dist(a, b.destination) > 25
+        const joint = offer(
+          'Forage together',
+          0.37 + 1.14 * foodHelp + 0.24 * nearby + 0.65 * (1 - a.food),
+          'Hungry partner ' + tag(id) + ' · ' + (together ? 'join their search' : foodTrip.why),
+          together ? b.destination : foodTrip.target,
+          id,
+          'food',
+        )
+        if (foodTrip.scouting && !together) joint.scouting = true
+      } else if (b.destination && ['Search for food', 'Search for water', 'Explore'].includes(b.task!))
         offer(
           'Forage together',
           availableForTravel * (0.15 + 0.23 * t.sociability + 0.25 * t.loyalty + 0.2 * bond),
@@ -217,10 +301,11 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
           id,
         )
     }
-    if (s.tick >= a.socialAfter) {
+    const ready = s.tick >= a.socialAfter
+    if (ready || (foodHelp > 0.45 && a.bag.food) || b.offeringFood) {
       const interest =
         0.07 + 0.16 * t.sociability + 0.16 * nearby + 0.14 * bond - nervous - 0.22 * shortage
-      if (l.familiarity < 0.15)
+      if (ready && l.familiarity < 0.15)
         offer('Approach', interest + 0.15 * t.curiosity, 'Meet an unfamiliar neighbor', b, id)
       if (!ally)
         offer(
@@ -230,15 +315,19 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
           b,
           id,
         )
-      if (a.memory.some((m) => m.kind !== 'visited') || a.relations.size > 1)
+      if (
+        ready &&
+        (a.foodAreas.length || a.memory.some((m) => m.kind !== 'visited') || a.relations.size > 1)
+      )
         offer(
           'Share information',
-          interest + (ally ? 0.15 : 0.015),
+          interest + (ally ? 0.15 : 0.015) + (a.foodAreas.length && !a.bag.food ? 0.38 * foodHelp : 0),
           'Familiarity and local knowledge',
           b,
           id,
         )
       for (const item of ['food', 'water'] as const) {
+        if (!ready && item !== 'food') continue
         if (a.bag[item] && b.bag[item] < s.capacity && b[item] < 0.66)
           offer(
             'Share resources',
@@ -246,21 +335,29 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
               (1 - b[item]) * (0.64 * t.generosity + (ally ? 0.31 : 0)) -
               0.24 * (1 - a[item]) -
               (a.bag[item] === 1 ? 0.24 : 0) -
-              (b.bag[item] ? 0.18 : 0),
-            'Neighbor needs ' + item,
+              (b.bag[item] ? 0.18 : 0) +
+              (item === 'food' ? foodHelp * (0.72 + 0.56 * t.generosity) : 0),
+            (ally ? 'Partner' : 'Neighbor') + ' needs ' + item,
             b,
             id,
             item,
           )
-        if (!a.bag[item] && b.bag[item] && a[item] < 0.6)
+        if (!a.bag[item] && b.bag[item] && a[item] < 0.6) {
+          const meet =
+            ally && item === 'food'
+              ? b.offeringFood
+                ? 1.25
+                : 0.32 * t.loyalty + 0.55 * bond - (l.last === 'Refused' ? 0.6 : 0)
+              : 0
           offer(
             'Request resources',
-            interest + (1 - a[item]) ** 2 * 2.75 + (ally ? 0.38 : 0.1) + 0.32 * nearby,
-            'Short of ' + item,
+            interest + (1 - a[item]) ** 2 * 2.75 + (ally ? 0.38 : 0.1) + 0.32 * nearby + meet,
+            b.offeringFood && item === 'food' ? 'Meet partner offering food' : 'Short of ' + item,
             b,
             id,
             item,
           )
+        }
       }
     }
     if (s.tick < a.fightAfter) continue
@@ -284,12 +381,24 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       id,
     )
     if (b.bag.food || b.bag.water) {
-      const item = b.bag.food && (!b.bag.water || a.food < a.water) ? 'food' : 'water'
+      const item = b.bag.food && (desperation || !b.bag.water || a.food < a.water) ? 'food' : 'water'
+      // Desperation makes a visible meal worth a fight, especially for a
+      // stronger, bolder individual. A partner or a nearby plant is a deterrent.
+      const hunger =
+        item === 'food'
+          ? desperation *
+            clamp(0.45 + 1.9 * t.aggression + 0.6 * relative - 0.65 * t.carefulness - nervous, 0, 2.6) *
+            (ally ? 0.3 * (1 - t.loyalty) : 1) *
+            (s.plants.length ? 0.4 : 1) *
+            (s.safe || b.safe ? 0.18 : 1)
+          : 0
       if (a.bag[item] < s.capacity)
         offer(
           'Rob',
-          urge + 0.14 + (1 - a[item]) ** 2 * (a.bag[item] ? 0.2 : 1.55),
-          'Visible ' + item + ' and personal need',
+          urge + hunger + 0.14 + (1 - a[item]) ** 2 * (a.bag[item] ? 0.2 : 1.55),
+          hunger
+            ? 'Hungry with no food · theft incentive +' + hunger.toFixed(2)
+            : 'Visible ' + item + ' and personal need',
           b,
           id,
           item,
@@ -310,12 +419,15 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       const motivation =
         0.31 + 0.25 * t.loyalty + 0.15 * t.sociability + 0.17 * l.trust + 0.11 * l.affinity
       const detour = Math.max(0, travelDistance(s, a, l) - gap)
+      const delivery = a.bag.food && age > 0 ? (l.foodNeed ?? 0) * (0.45 + 0.6 * t.loyalty) : 0
       const pull =
-        motivation * (0.68 + 0.5 * separation) * confidence * availableForTravel - detour / 1600
+        (motivation * (0.68 + 0.5 * separation) + delivery) * confidence * availableForTravel -
+        detour / 1600
       offer(
         'Regroup',
         pull,
-        (age ? 'Last seen ' + (age / 10).toFixed(1) + 's ago' : 'Stay close to partner') +
+        (delivery ? 'Bring food to hungry partner · ' : '') +
+          (age ? 'Last seen ' + (age / 10).toFixed(1) + 's ago' : 'Stay close to partner') +
           ' · ' +
           Math.round(gap) +
           ' units away · ' +

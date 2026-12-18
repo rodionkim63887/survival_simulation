@@ -10,6 +10,7 @@ import {
   learn,
 } from './model.ts'
 import { atWater, riverBank, inSafe } from './world.ts'
+import { checkAreas, discoverFood } from './foraging.ts'
 
 export const reliability = (m: Memory, tick: number) =>
   m.confidence * Math.exp((m.tick - tick) / (m.kind === 'food' ? 460 : 1700))
@@ -71,16 +72,17 @@ export function observe(w: World, a: Agent) {
       !(m.kind === 'food' && near(m) && !w.plants.some((p) => dist(m, p) < 1)),
   )
   const add = (p: Point, kind: Memory['kind']) => {
-    if (
-      remember(a, { ...pos(p), kind, tick, confidence: 1 }) &&
-      tick > 0 &&
-      kind !== 'visited' &&
-      a.plan.action === 'Explore'
-    )
+    const confirmed =
+      kind === 'food' &&
+      a.memory.some((m) => m.kind === 'food' && m.source !== undefined && dist(m, p) < 5)
+    const fresh = remember(a, { ...pos(p), kind, tick, confidence: 1 })
+    if (kind === 'food' && (fresh || confirmed)) discoverFood(a, p, tick)
+    if (fresh && tick > 0 && kind !== 'visited' && a.plan.action === 'Explore')
       learn(w, a, 'curiosity', 0.006)
   }
   const plants = w.plants.filter(near)
   plants.forEach((p) => add(p, 'food'))
+  checkAreas(a, plants, tick)
   const shelters = w.shelters.filter(near)
   shelters.forEach((p) => add(p, 'shelter'))
   const bank = riverBank(w, a)
@@ -101,6 +103,7 @@ export function observe(w: World, a: Agent) {
       const hostile = b.plan.action === 'Attack' || b.plan.action === 'Rob'
       if (hostile) remember(a, { ...pos(b), kind: 'danger', tick, confidence: 0.65 })
       const ally = a.partners.has(b.id)
+      l.foodNeed = ally && !b.bag.food ? clamp((0.66 - b.food) / 0.5) : 0
       return {
         ...pos(b),
         id: b.id,
@@ -115,6 +118,10 @@ export function observe(w: World, a: Agent) {
         food: b.food,
         water: b.water,
         task: ally ? b.plan.action : undefined,
+        helpingMe:
+          ally && b.plan.action === 'Forage together' && b.plan.item === 'food' && b.plan.other === a.id,
+        offeringFood:
+          ally && b.plan.action === 'Share resources' && b.plan.item === 'food' && b.plan.other === a.id,
         destination: ally && b.plan.target ? pos(b.plan.target) : undefined,
         safe: inSafe(w, b),
       }

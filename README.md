@@ -24,6 +24,8 @@ Open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.
 - **Event log** temporarily pauses playback for filtering by event type, name or text such as `#07`. The browser remembers the last event type and search text across reloads. Use **Clear** to reset both. Choose **Death** to see when each character died.
 - **Download TXT** saves all matching events in chronological order, including older pages. Clear the filters to download the full run. The UTF-8 file starts with metadata lines prefixed by `#` for the seed, configuration, filters and initial roster. The following tab-separated table includes ticks, seconds, day, time, category, participant IDs, names, sexes and event text. Export before restarting or reloading. A timestamp includes the simulated clock and tick. The clock starts at 08:00 and advances one day per 240 simulation seconds. Time of day is informational.
 - **Settings** or the seed button opens the configuration. **Apply & restart** clears the run. **Defaults** and **Random seed** edit the form before applying. Runs live in memory. Reloading returns to defaults.
+- Choose **Settings → Scarcity → Apply & restart** to try 30 food plants, 0.3 new plants per second and two slots per resource. This preset leaves the seed and all other fields unchanged.
+- To see a character's foraging strategy, select them and turn on **Layers → Remembered places**. Large dashed gold circles show areas that previously had food. Small gold rings show individual plants the character remembers. **Decisions → Food areas** shows the estimated prospects for each patch before distance and risk are considered.
 
 ## Behavioral rules
 
@@ -41,9 +43,15 @@ Food satisfaction, hydration and energy decline. Moving costs extra energy. One 
 
 The chooser sees personal state and a local observation. Nearby individuals expose visible condition, supplies, strength and signs of hostility. Nearby partners can communicate search destinations. The chooser has no world roster, global resource list or global reputation. Locations carry an observation time, confidence and optional source. Reliability declines exponentially. Revisiting a depleted location removes the stale food belief. Reports are weighted by trust and familiarity. Encounter records lose emotional intensity over time.
 
+Each individual also remembers up to 32 food areas. Discovering plants within 150 units of a remembered spot increases its estimated richness. After an empty visit the spot becomes less attractive, then gradually recovers as time passes. Further unsuccessful trips reduce its longer-term value. A character can pass on first-hand knowledge of an area. Without a strong lead, scouts favor unfamiliar ground and the surroundings of previously productive places. No part of the map is designated as a preferred search destination.
+
 Utility compares exploration, searching, collecting, consuming, resting, seeking shelter, avoiding danger, fleeing, approaching, sharing or requesting goods, exchanging information, forming or leaving partnerships, joint searches, regrouping, attacking, defending and robbery. Only feasible options compete. A current movement gets an inertia bonus. Minimum commitments are 13 ticks for travel, 17 for flight, 24 for rest and 4 otherwise. Completion, missing targets, a source coming within reach or an attack can interrupt a commitment. The configured interval controls normal reconsideration after these minimums.
 
 ### Relationships and conflict
+
+A hungry partner with no stored food can motivate a joint search or a food delivery. Partners can meet to exchange a serving, try a partner's search destination or bring food back to their last sighting. The incentive depends on need, bond, loyalty and the helper's own condition. Look for `food search` in the event log for joint searches and `gave food to` for transfers.
+
+Hunger without reserves raises the utility of robbing someone carrying food. Aggression and a perceived strength advantage increase the incentive. Fear, caution, partnership, nearby plants and sanctuary rules discourage theft. Robberies count as attacks when combat starts. Only successful transfers appear under **Theft**.
 
 Trust, familiarity and personal fear range from 0 to 1. Affinity is signed from −1 to 1. Each direction changes independently. General fear is separate. A proposal competes with the initiator's other actions, then the recipient independently evaluates it. A partnership is a mutual edge. Groups are connected components of these edges, computed for observation only. There are no assigned roles. Partners may pursue the same search target, pass along discoveries, share, refuse, assist in combat, betray or leave. A **Regroup** decision encourages partners to stay close without stacking on the same spot. Interest depends on separation, loyalty, sociability, trust, affinity, travel cost and personal urgency. Individuals track visible partners or try a fading last sighting for about 46 simulation seconds. Food, water, energy, health or fear can interrupt ongoing shared travel. Successful cooperation counts accepted partnerships, successful exchanges and combat assistance.
 
@@ -81,6 +89,7 @@ Defaults live in `src/sim/model.ts`. Form bounds and units live in `src/view/det
 | src/sim/identity.ts | Seeded names, sex and roster |
 | src/sim/navigation.ts | Riverbank steering, bridge routes and collision constraints |
 | src/sim/perception.ts | Local observations, beliefs and directional relationship updates |
+| src/sim/foraging.ts | Learning, depletion, recovery and exchange of food area memories |
 | src/sim/utility.ts | Candidate generation, scoring, target selection and debugging data |
 | src/sim/social.ts | Proposals, transfers, information exchange and dissolution |
 | src/sim/combat.ts | Combat resolution, assistance and sanctuary enforcement |
@@ -100,6 +109,9 @@ The engine rotates the first mover each tick to distribute priority for conteste
 npm test
 npm run bench
 npm run bench -- 976 4000
+npm run bench -- 48291 12000 --scarcity
 ```
 
 The tests exercise the headless engine, including deterministic replay, memory, safe-zone enforcement, river access, combat assistance, cooperation and long-run invariants. The benchmark accepts seed and tick count and prints observed actions, group sizes, population and event totals. It excludes rendering and browser costs. Outcomes vary with the seed and parameters.
+
+The last command runs the scarcity preset for 20 simulation minutes. After the first five minutes, the benchmark samples living characters once per second. Occupancy measures the fraction of those observations in the western quarter, its upper 33% (northwest), and east of the river centerline. The northwest is part of the western quarter.

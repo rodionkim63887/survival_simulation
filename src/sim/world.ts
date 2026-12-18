@@ -92,6 +92,7 @@ function spawn(w: World, id: number): Agent {
     discomfort: 0,
     bag: { food: +(r() < 0.38), water: +(r() < 0.4) },
     memory: [],
+    foodAreas: [],
     relations: new Map(),
     partners: new Set(),
     plan: { action: 'Explore', score: 0, why: 'Orienting' },

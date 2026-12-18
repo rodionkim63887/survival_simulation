@@ -493,6 +493,7 @@ footer,
 footer {
   border-top: 1px solid var(--border);
   justify-content: flex-end;
+  flex-wrap: wrap;
 }
 #filter:empty {
   display: none;

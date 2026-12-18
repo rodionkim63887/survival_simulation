@@ -21,9 +21,18 @@ import { interact, leave } from './social.ts'
 import { fight } from './combat.ts'
 
 export function decide(w: World, a: Agent) {
+  const previous = a.plan
   const s = observe(w, a)
   a.choices = choose(a, s, w.rng)
   a.plan = a.choices[0]
+  if (
+    a.plan.action === 'Forage together' &&
+    a.plan.item === 'food' &&
+    (previous.action !== a.plan.action || previous.other !== a.plan.other || previous.item !== 'food')
+  ) {
+    const partner = w.agents.find((b) => b.id === a.plan.other)!
+    record(w, 'Social', tag(a.id) + ' joined ' + tag(partner.id) + ' in a food search', a, partner)
+  }
   a.lastDecision = w.tick
   const hold = a.plan.action === 'Rest' ? 24 : a.plan.action === 'Flee' ? 17 : a.plan.target ? 13 : 4
   a.until = w.tick + hold
@@ -127,6 +136,12 @@ function act(w: World, a: Agent) {
       return finish('Target out of sight')
     }
     plan.target = pos(b)
+    if (action === 'Rob' && item && !b.bag[item]) return finish('Supplies no longer visible')
+    if (action === 'Request resources' && item && (a.bag[item] || !b.bag[item]))
+      return finish('Request no longer needed or available')
+    if (plan.fulfilled) return finish('Partner accepted offer')
+    if (action === 'Share resources' && item && (b[item] >= 0.66 || b.bag[item] >= w.config.capacity))
+      return finish('Supplies no longer needed')
     if (walk(w, a, b, 32)) {
       if (['Attack', 'Rob', 'Defend'].includes(action)) fight(w, a, b)
       else interact(w, a, b)
@@ -136,7 +151,8 @@ function act(w: World, a: Agent) {
   }
   if (
     (action === 'Search for water' && atWater(w, a)) ||
-    (action === 'Search for food' && w.plants.some((p) => dist(a, p) < 19))
+    ((action === 'Search for food' || (action === 'Forage together' && item === 'food')) &&
+      w.plants.some((p) => dist(a, p) < 19))
   )
     return finish('Source in reach')
   // Bank memories can be only seven units inside the access area.

@@ -1,4 +1,5 @@
 import { route } from '../sim/navigation.ts'
+import { areaRadius, foodProspect } from '../sim/foraging.ts'
 import { type Agent, type World, type Point, clamp, dist, tag, pos } from '../sim/model.ts'
 import { river, riverBank } from '../sim/world.ts'
 import { character, berry } from './art.ts'
@@ -242,8 +243,19 @@ export class MapView {
         ellipse(q, 4, 4, '#223240', true)
       }
       c.setLineDash([])
-      if (overlays['Remembered places'] && selected)
+      if (overlays['Remembered places'] && selected) {
         ellipse(this.screen(riverBank(w, a)), 6, 6, '#006bc0', true)
+        const rx = (areaRadius * z * this.w) / w.width,
+          ry = (areaRadius * z * this.h) / w.height
+        c.setLineDash([6, 5])
+        for (const area of a.foodAreas) {
+          const prospect = foodProspect(area, w.tick)
+          const center = this.screen(area)
+          ellipse(center, rx, ry, 'rgba(255,197,32,' + 0.24 * prospect + ')')
+          ellipse(center, rx, ry, 'rgba(255,226,114,' + (0.3 + 0.7 * prospect) + ')', true)
+        }
+        c.setLineDash([])
+      }
       if (overlays['Remembered places'])
         for (const m of a.memory)
           if (m.kind !== 'visited') {

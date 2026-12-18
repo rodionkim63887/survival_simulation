@@ -34,7 +34,7 @@ import {
   ShieldCheck,
   Waves,
 } from 'lucide'
-import { type Agent, type Config, DT, defaults, label } from './sim/model.ts'
+import { type Agent, type Config, DT, defaults, scarcity, label } from './sim/model.ts'
 import { createWorld } from './sim/world.ts'
 import { initialize, step } from './sim/engine.ts'
 import { sample, groups } from './sim/stats.ts'
@@ -380,9 +380,10 @@ function open(name: 'Settings' | 'Statistics' | 'Event log' | Roster) {
     content.innerHTML = settings(w)
     footer.hidden = false
     footer.innerHTML =
-      '<button id="defaults">Defaults</button><button id="randomize">Random seed</button><button class="primary" type="submit" form="config">Apply & restart</button>'
+      '<button id="defaults">Defaults</button><button id="scarcity" title="30 plants, 0.3 new plants per second, 2 slots per resource">Scarcity</button><button id="randomize">Random seed</button><button class="primary" type="submit" form="config">Apply & restart</button>'
     const form = $<HTMLFormElement>('form')
     click('#defaults', () => Object.entries(defaults).forEach(([k, v]) => (form[k].value = v)))
+    click('#scarcity', () => Object.entries(scarcity).forEach(([k, v]) => (form[k].value = v)))
     click('#randomize', () => (form.seed.value = crypto.getRandomValues(new Uint32Array(1))[0]))
     form.onsubmit = (e) => {
       e.preventDefault()

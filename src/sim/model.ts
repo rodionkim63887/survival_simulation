@@ -1,6 +1,7 @@
 export const DT = 0.1
 export const serving = 0.49
 export const alarmDuration = 26
+export const scarcity = { maxPlants: 30, regrowth: 0.3, capacity: 2 }
 export const defaults = {
   seed: 48291,
   population: 50,
@@ -35,6 +36,12 @@ export type Point = { x: number; y: number }
 export type Resource = 'food' | 'water'
 export type Place = Resource | 'shelter' | 'danger' | 'visited'
 export type Memory = Point & { kind: Place; tick: number; confidence: number; source?: number }
+export type FoodArea = Point & {
+  richness: number
+  tick: number
+  checked?: number
+  source?: number
+}
 export type Relation = Point & {
   id: number
   trust: number
@@ -48,6 +55,7 @@ export type Relation = Point & {
   conflicts: number
   helped: number
   refused: number
+  foodNeed?: number
 }
 export type Action =
   | 'Explore'
@@ -71,6 +79,8 @@ export type Action =
   | 'Rob'
   | 'Leave partnership'
 export type Plan = {
+  scouting?: boolean
+  fulfilled?: boolean
   breakdown?: string
   action: Action
   score: number
@@ -101,6 +111,7 @@ export type Agent = Point &
     discomfort: number
     bag: Record<Resource, number>
     memory: Memory[]
+    foodAreas: FoodArea[]
     relations: Map<number, Relation>
     partners: Set<number>
     plan: Plan

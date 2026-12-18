@@ -2,6 +2,7 @@ import { riverBank } from '../sim/world.ts'
 import { type Agent, type World, type Event, type Plan, label, withNames, traits } from '../sim/model.ts'
 import { groups, sample } from '../sim/stats.ts'
 import { reliability } from '../sim/perception.ts'
+import { foodProspect } from '../sim/foraging.ts'
 
 export function clock(tick: number) {
   const minutes = 480 + Math.floor(tick * 0.6)
@@ -124,6 +125,22 @@ export function detail(a: Agent, w: World, tab: string) {
         .join('') +
       title('Known geography') +
       row('Riverbank', '(' + Math.round(bank.x) + ', ' + Math.round(bank.y) + ')') +
+      title('Food areas · prospects') +
+      (a.foodAreas
+        .map((area) => ({ area, value: foodProspect(area, w.tick) }))
+        .sort((a, b) => b.value - a.value)
+        .map(({ area, value }) =>
+          row(
+            '(' +
+              Math.round(area.x) +
+              ', ' +
+              Math.round(area.y) +
+              ')' +
+              (area.source ? ' via ' + label(w, area.source) : ''),
+            pct(value),
+          ),
+        )
+        .join('') || empty('No food areas learned yet.')) +
       title('Remembered places') +
       (memory
         .map((m) =>

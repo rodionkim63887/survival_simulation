@@ -1,5 +1,6 @@
 import { type Agent, type World, type Resource, clamp, record, learn, tag } from './model.ts'
 import { relation, adjust, reliability, remember } from './perception.ts'
+import { reportArea } from './foraging.ts'
 
 function goodwill(a: Agent, b: Agent) {
   const l = a.relations.get(b.id)
@@ -25,6 +26,27 @@ export function exchange(w: World, from: Agent, to: Agent) {
   const l = relation(to, from, w.tick)
   const weight = 0.13 + 0.62 * l.trust + 0.22 * l.familiarity
   const places = from.memory.filter((m) => m.kind !== 'visited' && m.source !== to.id)
+  const wantsFood = !to.bag.food && to.food < 0.65
+  if (wantsFood) {
+    const food = places
+      .filter((m) => m.kind === 'food')
+      .sort((x, y) => reliability(y, w.tick) - reliability(x, w.tick))[0]
+    if (food && !to.memory.some((m) => m.kind === 'food' && m.x === food.x && m.y === food.y)) {
+      remember(to, {
+        ...food,
+        confidence: weight * reliability(food, w.tick),
+        tick: w.tick,
+        source: from.id,
+      })
+      return 'food coordinates'
+    }
+  }
+  if (
+    from.foodAreas.length &&
+    (wantsFood || !places.length || w.rng() < 0.45) &&
+    reportArea(from, to, weight, w.tick)
+  )
+    return 'a tip about a productive food area'
   const contacts = [...from.relations.values()].filter(
     (n) => n.id !== to.id && n.source !== to.id && n.last !== 'Sighted',
   )
@@ -77,13 +99,30 @@ export function interact(w: World, a: Agent, b: Agent) {
     }
   } else if ((action === 'Share resources' || action === 'Request resources') && item) {
     const request = action === 'Request resources'
+    // A simultaneous offer and request resolve once, whichever arrives first.
+    const offered =
+      b.plan.action === 'Share resources' &&
+      !b.plan.fulfilled &&
+      b.plan.other === a.id &&
+      b.plan.item === item
+    const partnerNeed =
+      b.partners.has(a.id) && item === 'food' ? b.traits.loyalty * (b.food - a.food) * 0.7 : 0
     const chance =
       goodwill(b, a) +
       0.55 * b.traits.generosity -
       0.45 * (1 - b[item]) +
       (b.partners.has(a.id) ? 0.18 : 0) -
-      (b.bag[item] === 1 ? 0.24 : 0)
-    success = request ? w.rng() < chance && transfer(w, b, a, item) : transfer(w, a, b, item)
+      (b.bag[item] === 1 ? 0.24 : 0) +
+      partnerNeed
+    success = request
+      ? (offered || w.rng() < chance) && transfer(w, b, a, item)
+      : transfer(w, a, b, item)
+    if (request && offered && success) {
+      b.plan.fulfilled = true
+      b.until = 0
+      b.next = w.tick + 1
+      b.reason = 'Partner accepted offer'
+    }
     label = 'Shared ' + item
   } else if (action === 'Share information') {
     label = 'Exchanged information'
