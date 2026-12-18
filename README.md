@@ -51,6 +51,12 @@ Utility compares exploration, searching, collecting, consuming, resting, seeking
 
 ### Relationships and conflict
 
+Victims and bystanders who see both participants remember who initiated an attack or robbery. Counterattacks do not count against defenders. During a conversation, witnesses can warn someone who has never met the aggressor. Trust and familiarity affect how much weight the listener gives the warning. Hearing the same story repeatedly cannot inflate the risk. Only first-hand observations can generate new attack warnings. Both kinds of evidence fade over time.
+
+The **Social** inspector shows the selected character's recent victimization, first-hand evidence and the source of any warning. These percentages are memory strengths, not predicted attack probabilities. Search the **Event log** for `warned` to trace conversations. The **Decisions** inspector explains when perceived danger encourages flight, when a character seeks protection and how nearby support discourages attacks or robbery.
+
+After repeated attacks, characters are more likely to seek strong, healthy partners. This incentive fades with time and diminishes as they acquire partners. Aggression reduces a character's own willingness to initiate or accept a partnership, especially at high values. Both parties consider what they know about each other. They cannot read another character's aggression trait. An attacker can recognize a potential target's partners within 68 units of the target if both are visible. Tired partners, mutual allies and those inside the sanctuary do not deter an attack. Actual combat assistance remains a separate decision.
+
 A hungry partner with no stored food can motivate a joint search or a food delivery. Partners can meet to exchange a serving, try a partner's search destination or bring food back to their last sighting. The incentive depends on need, bond, loyalty and the helper's own condition. Look for `food search` in the event log for joint searches and `gave food to` for transfers.
 
 Hunger without reserves raises the utility of robbing someone carrying food. Aggression and a perceived strength advantage increase the incentive. Fear, caution, partnership, nearby plants and sanctuary rules discourage theft. Robberies count as attacks when combat starts. Only successful transfers appear under **Theft**.

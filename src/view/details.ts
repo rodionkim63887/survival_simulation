@@ -1,7 +1,7 @@
 import { riverBank } from '../sim/world.ts'
 import { type Agent, type World, type Event, type Plan, label, withNames, traits } from '../sim/model.ts'
 import { groups, sample } from '../sim/stats.ts'
-import { reliability } from '../sim/perception.ts'
+import { evidence, reliability } from '../sim/perception.ts'
 import { foodProspect } from '../sim/foraging.ts'
 
 export function clock(tick: number) {
@@ -74,6 +74,7 @@ export function detail(a: Agent, w: World, tab: string) {
     return (
       title('Partners') +
       ([...a.partners].map((id) => label(w, id)).join(' · ') || 'No current partners') +
+      row('Recent victimization', pct(evidence(a.victimization, w.tick))) +
       title('Known individuals · ' + contacts.length) +
       (contacts
         .map(
@@ -95,6 +96,12 @@ export function detail(a: Agent, w: World, tab: string) {
             ' negative</small></div>' +
             row('Trust / affinity', pct(l.trust) + ' / ' + pct(l.affinity)) +
             row('Familiarity / fear', pct(l.familiarity) + ' / ' + pct(l.fear)) +
+            (evidence(l.witnessed, w.tick) >= 0.01
+              ? row('Attack risk · first-hand', pct(evidence(l.witnessed, w.tick)))
+              : '') +
+            (l.warning && evidence(l.warning, w.tick) >= 0.01
+              ? row('Warning from ' + label(w, l.warning.source), pct(evidence(l.warning, w.tick)))
+              : '') +
             '</div>',
         )
         .join('') || empty('No known individuals yet.'))

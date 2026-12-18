@@ -12,7 +12,7 @@ import {
   walkingSpeed,
 } from './model.ts'
 import { dryTarget, travelDistance } from './navigation.ts'
-import { type Sight, reliability } from './perception.ts'
+import { type Sight, reliability, evidence, perceivedDanger } from './perception.ts'
 import { foodProspect } from './foraging.ts'
 
 // The chooser receives only personal state, observations and a seeded noise source.
@@ -241,6 +241,7 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
   const lastEnemy = s.tick < a.alarmUntil ? a.attackedBy : undefined
   const foodTrip = options.find((p) => p.action === 'Search for food')
   const desperation = a.bag.food ? 0 : clamp((0.58 - a.food) / 0.54)
+  const protectionNeed = evidence(a.victimization, s.tick) / (1 + a.partners.size)
   for (const b of s.people) {
     const { l, ally, id } = b,
       d = travelDistance(s, a, b),
@@ -257,13 +258,15 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       0.3 * (a.energy - b.energy) +
       a.experience * 0.45
     const threat = b.against === a.id || id === lastEnemy
+    const reputation = perceivedDanger(l, s.tick)
+    const caution = reputation * (0.38 + 0.5 * t.carefulness + 0.22 * nearby)
     const nervous = l.fear * 0.5 + a.fear * 0.4 + t.carefulness * clamp(-relative) * 0.45
     const friend = s.people.find((p) => p.ally && (b.against === p.id || p.against === id))
-    if (threat || l.fear > 0.15 || b.hostile) {
+    if (threat || l.fear > 0.15 || b.hostile || reputation > 0.12) {
       offer(
         'Flee',
-        (threat ? 0.64 : 0.06) + nervous + nearby * 0.16,
-        'Threat from ' + tag(id),
+        (threat ? 0.64 : 0.06) + nervous + nearby * 0.16 + caution,
+        !threat && reputation > 0.12 ? 'Dangerous reputation · ' + tag(id) : 'Threat from ' + tag(id),
         destination(b),
         id,
       )
@@ -304,17 +307,30 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
     const ready = s.tick >= a.socialAfter
     if (ready || (foodHelp > 0.45 && a.bag.food) || b.offeringFood) {
       const interest =
-        0.07 + 0.16 * t.sociability + 0.16 * nearby + 0.14 * bond - nervous - 0.22 * shortage
+        0.07 + 0.16 * t.sociability + 0.16 * nearby + 0.14 * bond - nervous - 0.22 * shortage - caution
       if (ready && l.familiarity < 0.15)
         offer('Approach', interest + 0.15 * t.curiosity, 'Meet an unfamiliar neighbor', b, id)
-      if (!ally)
+      if (!ally) {
+        const protection =
+          protectionNeed *
+          (1 - reputation) *
+          (b.hostile ? 0 : 1) *
+          (0.15 + b.strength * b.health * (0.6 + 0.4 * b.energy) + 0.28 * l.trust)
         offer(
           'Cooperate',
-          interest + 0.12 * t.sociability + 0.1 * l.familiarity - 0.09 * a.partners.size,
-          'Mutual aid and trust',
+          interest +
+            0.12 * t.sociability +
+            0.1 * l.familiarity -
+            0.09 * a.partners.size +
+            protection -
+            0.16 * t.aggression ** 3,
+          protection > 0.1 ? 'Seek protection after attacks' : 'Mutual aid and trust',
           b,
           id,
+          undefined,
+          ' · protection +' + protection.toFixed(2) + ' · caution −' + caution.toFixed(2),
         )
+      }
       if (
         ready &&
         (a.foodAreas.length || a.memory.some((m) => m.kind !== 'visited') || a.relations.size > 1)
@@ -361,6 +377,8 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       }
     }
     if (s.tick < a.fightAfter) continue
+    const deterrence = Math.min(1.2, b.support * (0.38 + 0.44 * t.carefulness))
+    const supportNote = deterrence ? ' · visible support −' + deterrence.toFixed(2) : ''
     const urge =
       0.53 * t.aggression ** 2 +
       0.19 * relative +
@@ -371,7 +389,8 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       0.32 * a.fear -
       (ally ? 0.25 + 0.32 * t.loyalty : 0) -
       0.26 -
-      (s.safe || b.safe ? 0.12 + 0.9 * a.taboo : 0)
+      (s.safe || b.safe ? 0.12 + 0.9 * a.taboo : 0) -
+      deterrence
     const aid = friend ? 0.16 + 0.4 * t.loyalty : 0
     offer(
       'Attack',
@@ -379,6 +398,8 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       friend ? 'Assist ' + tag(friend.id) : 'Strength, hostility and risk',
       b,
       id,
+      undefined,
+      supportNote,
     )
     if (b.bag.food || b.bag.water) {
       const item = b.bag.food && (desperation || !b.bag.water || a.food < a.water) ? 'food' : 'water'
@@ -402,6 +423,7 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
           b,
           id,
           item,
+          supportNote,
         )
     }
   }
@@ -421,7 +443,10 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       const detour = Math.max(0, travelDistance(s, a, l) - gap)
       const delivery = a.bag.food && age > 0 ? (l.foodNeed ?? 0) * (0.45 + 0.6 * t.loyalty) : 0
       const pull =
-        (motivation * (0.68 + 0.5 * separation) + delivery) * confidence * availableForTravel -
+        (motivation * (0.68 + 0.5 * separation) + delivery) *
+          confidence *
+          availableForTravel *
+          (1 - perceivedDanger(l, s.tick)) -
         detour / 1600
       offer(
         'Regroup',

@@ -1,6 +1,7 @@
 export const DT = 0.1
 export const serving = 0.49
 export const alarmDuration = 26
+export const supportRange = 68
 export const scarcity = { maxPlants: 30, regrowth: 0.3, capacity: 2 }
 export const defaults = {
   seed: 48291,
@@ -42,6 +43,7 @@ export type FoodArea = Point & {
   checked?: number
   source?: number
 }
+export type Evidence = { tick: number; value: number }
 export type Relation = Point & {
   id: number
   trust: number
@@ -56,6 +58,8 @@ export type Relation = Point & {
   helped: number
   refused: number
   foodNeed?: number
+  witnessed?: Evidence
+  warning?: Evidence & { source: number }
 }
 export type Action =
   | 'Explore'
@@ -115,6 +119,7 @@ export type Agent = Point &
     water: number
     energy: number
     fear: number
+    victimization?: Evidence
     discomfort: number
     bag: Record<Resource, number>
     memory: Memory[]

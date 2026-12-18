@@ -1,5 +1,16 @@
-import { alarmDuration, type Agent, type World, clamp, dist, pos, record, tag, learn } from './model.ts'
-import { adjust, relation, remember } from './perception.ts'
+import {
+  alarmDuration,
+  supportRange,
+  type Agent,
+  type World,
+  clamp,
+  dist,
+  pos,
+  record,
+  tag,
+  learn,
+} from './model.ts'
+import { adjust, relation, remember, witnessAttack } from './perception.ts'
 import { dryTarget, travelDistance } from './navigation.ts'
 import { inSafe } from './world.ts'
 import { leave, transfer } from './social.ts'
@@ -11,7 +22,7 @@ function support(w: World, a: Agent, b: Agent) {
       a.partners.has(p.id) &&
       !b.partners.has(p.id) &&
       !inSafe(w, p) &&
-      travelDistance(w, a, p) < Math.min(68, p.radius) &&
+      travelDistance(w, a, p) < Math.min(supportRange, p.radius) &&
       dist(p, b) < p.radius &&
       p.energy > 0.15,
   )
@@ -64,6 +75,7 @@ export function fight(w: World, a: Agent, b: Agent) {
   }
   if (!defense) {
     w.counts.attacks++
+    witnessAttack(w, a, b)
     leave(w, a, b, true)
     b.attackedBy = a.id
     b.alarmUntil = w.tick + alarmDuration

@@ -1,5 +1,5 @@
 import { type Agent, type World, type Resource, clamp, record, learn, tag } from './model.ts'
-import { relation, adjust, reliability, remember } from './perception.ts'
+import { relation, adjust, reliability, remember, evidence, perceivedDanger } from './perception.ts'
 import { reportArea } from './foraging.ts'
 
 function goodwill(a: Agent, b: Agent) {
@@ -13,6 +13,19 @@ function goodwill(a: Agent, b: Agent) {
     0.05 * a.partners.size
   )
 }
+// Each side's willingness depends on its own temperament and personal evidence.
+// Neither side is given access to the other person's private traits.
+function commitment(a: Agent, b: Agent, tick: number) {
+  const risk = perceivedDanger(a.relations.get(b.id), tick)
+  return (1 - 0.82 * a.traits.aggression ** 3) * (1 - 0.9 * risk)
+}
+export function partnershipChance(proposer: Agent, recipient: Agent, tick: number) {
+  const protection =
+    (evidence(recipient.victimization, tick) * (0.1 + 0.3 * proposer.strength * proposer.health)) /
+    (1 + recipient.partners.size)
+  const interest = clamp(goodwill(recipient, proposer) + 0.12 * (1 - recipient.energy) + protection)
+  return interest * commitment(proposer, recipient, tick) * commitment(recipient, proposer, tick)
+}
 export function leave(w: World, a: Agent, b: Agent, betrayal = false) {
   if (!a.partners.delete(b.id)) return
   b.partners.delete(a.id)
@@ -22,9 +35,25 @@ export function leave(w: World, a: Agent, b: Agent, betrayal = false) {
   record(w, 'Social', tag(a.id) + ' left ' + tag(b.id) + '’s partnership', a, b)
 }
 
-export function exchange(w: World, from: Agent, to: Agent) {
+export function exchange(w: World, from: Agent, to: Agent, announce = false) {
   const l = relation(to, from, w.tick)
   const weight = 0.13 + 0.62 * l.trust + 0.22 * l.familiarity
+  const tell = (message: string) => {
+    if (announce) record(w, 'Sharing', tag(from.id) + ' gave ' + tag(to.id) + ' ' + message, from, to)
+    return message
+  }
+  // Pass on first-hand evidence only. A repeated report cannot amplify the
+  // original incident or displace a more reliable personal observation.
+  let warning
+  let strongest = 0.1
+  for (const contact of from.relations.values()) {
+    if (contact.id === to.id || !contact.witnessed) continue
+    const value = evidence(contact.witnessed, w.tick) * weight
+    if (value <= strongest || value <= perceivedDanger(to.relations.get(contact.id), w.tick) + 0.05)
+      continue
+    warning = contact
+    strongest = value
+  }
   const places = from.memory.filter((m) => m.kind !== 'visited' && m.source !== to.id)
   const wantsFood = !to.bag.food && to.food < 0.65
   if (wantsFood) {
@@ -38,15 +67,27 @@ export function exchange(w: World, from: Agent, to: Agent) {
         tick: w.tick,
         source: from.id,
       })
-      return 'food coordinates'
+      return tell('food coordinates')
     }
+  }
+  if (warning) {
+    const belief = relation(to, warning, w.tick, from.id)
+    belief.warning = { tick: w.tick, value: strongest, source: from.id }
+    record(
+      w,
+      'Sharing',
+      tag(from.id) + ' warned ' + tag(to.id) + ' about attacks by ' + tag(warning.id),
+      from,
+      to,
+    )
+    return 'a warning about an aggressor'
   }
   if (
     from.foodAreas.length &&
     (wantsFood || !places.length || w.rng() < 0.45) &&
     reportArea(from, to, weight, w.tick)
   )
-    return 'a tip about a productive food area'
+    return tell('a tip about a productive food area')
   const contacts = [...from.relations.values()].filter(
     (n) => n.id !== to.id && n.source !== to.id && n.last !== 'Sighted',
   )
@@ -58,14 +99,14 @@ export function exchange(w: World, from: Agent, to: Agent) {
     r.affinity += influence * (report.affinity - r.affinity)
     r.fear += influence * (report.fear - r.fear)
     if (r.seen < 0) r.last = 'Heard about ' + tag(report.id) + ' · ' + report.last.split(' · ').at(-1)
-    return 'a report on ' + tag(report.id)
+    return tell('a report on ' + tag(report.id))
   }
   if (places.length) {
     const m = places[Math.floor(w.rng() * places.length)]
     remember(to, { ...m, confidence: weight * reliability(m, w.tick), tick: w.tick, source: from.id })
-    return m.kind === 'danger' ? 'a warning' : m.kind + ' coordinates'
+    return tell(m.kind === 'danger' ? 'a warning' : m.kind + ' coordinates')
   }
-  return 'a greeting'
+  return tell('a greeting')
 }
 
 export function transfer(w: World, a: Agent, b: Agent, item: Resource, stealing = false) {
@@ -88,7 +129,7 @@ export function interact(w: World, a: Agent, b: Agent) {
   let label = 'Greeted'
   if (action === 'Cooperate') {
     if (a.partners.has(b.id)) return
-    success = w.rng() < clamp(goodwill(b, a) + 0.12 * (1 - b.energy))
+    success = w.rng() < partnershipChance(a, b, w.tick)
     if (success) {
       a.partners.add(b.id)
       b.partners.add(a.id)
@@ -126,7 +167,7 @@ export function interact(w: World, a: Agent, b: Agent) {
     label = 'Shared ' + item
   } else if (action === 'Share information') {
     label = 'Exchanged information'
-    record(w, 'Sharing', tag(a.id) + ' gave ' + tag(b.id) + ' ' + exchange(w, a, b), a, b)
+    exchange(w, a, b, true)
   } else {
     record(w, 'Social', tag(a.id) + ' greeted ' + tag(b.id), a, b)
   }
