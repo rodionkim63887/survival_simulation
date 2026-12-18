@@ -39,6 +39,9 @@ import { type Agent, type Config, DT, defaults, scarcity, label } from './sim/mo
 import { createWorld } from './sim/world.ts'
 import { initialize, step } from './sim/engine.ts'
 import { sample, groups } from './sim/stats.ts'
+import { preview } from './view/characters/preview.ts'
+import { modelFor } from './view/characters/motion.ts'
+import { loadCast, artwork } from './view/characters/atlas.ts'
 import { drawPortrait } from './view/portrait.ts'
 import { MapView, overlays } from './view/map.ts'
 import { clock, detail, charts, eventRows, settings } from './view/details.ts'
@@ -96,6 +99,12 @@ let running = false,
   modal = '',
   resume = false
 view.set(w)
+loadCast()
+  .then(() => {
+    refresh()
+    if (modal === 'Living' || modal === 'Dead') showRoster(modal, $('#content'))
+  })
+  .catch((error) => console.error('Unable to load character sheets', error))
 function run(on: boolean) {
   running = on && w.agents.length > 0
   last = performance.now()
@@ -118,6 +127,8 @@ function inspect() {
     return
   }
   drawPortrait(portrait, a, w.tick, reducedMotion.matches)
+  const design = modelFor(a)
+  $<HTMLButtonElement>('#previewModel').disabled = design === 'Traveler' || !artwork[design]
   $('aside h2').textContent = label(w, a.id)
   $('aside small').textContent = a.sex + ' · ' + a.plan.action
   $('#follow').classList.toggle('active', view.follow)
@@ -189,6 +200,7 @@ function restart(config: Config) {
 function tick() {
   view.beforeStep()
   step(w)
+  view.afterStep()
   if (w.tick % 20 === 0) {
     history.push(sample(w))
     if (history.length > 360) history.shift()
@@ -320,7 +332,10 @@ function showRoster(list: Roster, content: HTMLElement) {
   $('dialog h2').textContent = list + ' characters · ' + count
   content.innerHTML = rosterRows(w, list)
   for (const avatar of content.querySelectorAll<HTMLCanvasElement>('[data-avatar]')) {
-    avatar.getContext('2d')!.drawImage(view.sprite(Number(avatar.dataset.avatar)), 0, 0)
+    const image = view.sprite(Number(avatar.dataset.avatar))
+    const ctx = avatar.getContext('2d')!
+    if (image.width === 18) ctx.drawImage(image, 24, 10, 72, 84)
+    else ctx.drawImage(image, 0, 0, avatar.width, avatar.height)
   }
   for (const row of content.querySelectorAll<HTMLButtonElement>('[data-person]')) {
     row.querySelector('.activity')!.append(createElement(ChevronRight))
@@ -333,7 +348,8 @@ function showRoster(list: Roster, content: HTMLElement) {
     }
   }
 }
-function open(name: 'Settings' | 'Statistics' | 'Event log' | Roster) {
+let stopPreview: (() => void) | undefined
+function open(name: 'Settings' | 'Statistics' | 'Event log' | 'Character' | Roster) {
   modal = name
   resume = running
   if (name !== 'Statistics') run(false)
@@ -345,7 +361,12 @@ function open(name: 'Settings' | 'Statistics' | 'Event log' | Roster) {
   delete dialog.dataset.roster
   filter.oninput = null
   filter.innerHTML = ''
-  if (name === 'Living' || name === 'Dead') {
+  dialog.toggleAttribute('data-character', name === 'Character')
+  if (name === 'Character') {
+    const a = w.agents.find((p) => p.id === view.selected)!
+    $('dialog h2').textContent = label(w, a.id)
+    stopPreview = preview(content, a, (pose) => view.sprite(a.id, pose), reducedMotion.matches)
+  } else if (name === 'Living' || name === 'Dead') {
     showRoster(name, content)
   } else if (name === 'Statistics') {
     filter.innerHTML =
@@ -426,6 +447,7 @@ function open(name: 'Settings' | 'Statistics' | 'Event log' | Roster) {
   dialog.showModal()
   content.scrollTop = 0
 }
+click('#previewModel', () => open('Character'))
 click('#statistics', () => open('Statistics'))
 click('#events', () => open('Event log'))
 click('#living', () => open('Living'))
@@ -444,6 +466,8 @@ dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close()
 }
 dialog.onclose = () => {
+  stopPreview?.()
+  stopPreview = undefined
   if (modal !== 'Statistics') run(resume)
   modal = ''
 }

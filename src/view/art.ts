@@ -47,8 +47,8 @@ const hair = [
   ['#512639', '#ac4140', '#e85a43', '#ff9b59'],
 ]
 export function appearance(id: number) {
-  const model = (id * 7 + Math.floor(id / 5)) % 5
-  const [o, b, m, h] = hair[model],
+  const model: number = id % 2 === 0 ? 2 : 0
+  const [o, b, m, h] = hair[(id * 7 + Math.floor(id / 5)) % 5],
     skin = id % 7 === 0 ? '#d99062' : id % 3 === 0 ? '#f5b583' : '#ffd3a1'
   const ink = {
     o,

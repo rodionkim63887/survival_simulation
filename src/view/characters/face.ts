@@ -1,0 +1,107 @@
+import type { Ctx } from '../art.ts'
+import type { Agent } from '../../sim/model.ts'
+import type { Featured } from './atlas.ts'
+import type { expression } from '../portrait.ts'
+
+// The supplied avatar cells use different facial landmarks. Keep hair, pins,
+// ribbons and clothing fixed while replacing only the expression features.
+export function face(
+  c: Ctx,
+  model: Featured,
+  texture: CanvasImageSource,
+  a: Agent,
+  mood: ReturnType<typeof expression>,
+  tick: number,
+  still: boolean,
+) {
+  const yumi = model === 'Yumi',
+    rest = mood === 'Resting',
+    smile = mood === 'Friendly',
+    fear = mood === 'Frightened',
+    fight = mood === 'Fighting'
+  const tired = ['Hungry', 'Thirsty', 'Hurt', 'Exhausted'].includes(mood)
+  const time = still ? 0 : tick + 7 * a.id
+  const beat = (n: number) => Math.floor(time / n) % 2
+  const closed = rest || smile || (!still && time % 39 === 4)
+  const sky = c.createLinearGradient(0, 0, 0, 256)
+  sky.addColorStop(0, rest ? '#25274a' : fight ? '#702d48' : yumi ? '#63547f' : '#4e795f')
+  sky.addColorStop(1, rest ? '#8a80ae' : fight ? '#efab69' : yumi ? '#d5c7e2' : '#e5d299')
+  c.fillStyle = sky
+  c.fillRect(0, 0, 256, 256)
+  c.save()
+  c.translate(128 + (fear ? beat(1) * 2 : 0), 4 + beat(a.moving ? 2 : 8) * 2 + (tired ? 4 : 0))
+  c.scale(0.455, 0.455)
+  c.translate(yumi ? -231 : -256, 0)
+  c.drawImage(texture, 0, 0)
+  const ink = '#361e2e',
+    skin = yumi ? '#ffe5cf' : '#ffe4cb'
+  const stroke = (color: string, width: number, ...pts: number[]) => {
+    c.beginPath()
+    c.moveTo(pts[0], pts[1])
+    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1])
+    c.lineWidth = width
+    c.strokeStyle = color
+    c.stroke()
+  }
+  for (const sign of [-1, 1]) {
+    const x = yumi ? 232 + sign * 60 : 260 + sign * 56
+    const y = yumi ? 300 : 282
+    if (closed || tired) {
+      c.fillStyle = skin
+      c.fillRect(x - 38, y - 34, 76, closed ? 71 : 29)
+      const curve = smile ? -8 : 6
+      const lid = y + (closed ? 11 : -4)
+      stroke(ink, 9, x - 32, lid, x - 13, lid + curve, x + 17, lid + curve, x + 31, lid)
+    }
+    if (fight || fear) {
+      const brow = y - 38
+      stroke(ink, 10, x - sign * 24, brow + (fight ? 14 : -6), x + sign * 24, brow + (fight ? -5 : 13))
+    }
+  }
+  const x = yumi ? 232 : 257,
+    y = yumi ? 387 : 362
+  if (smile || rest || tired || fight || fear || mood === 'Eating') {
+    c.fillStyle = skin
+    c.fillRect(x - 28, y - 10, 56, 25)
+    if (fear || mood === 'Eating') {
+      c.fillStyle = '#873347'
+      c.beginPath()
+      c.ellipse(x, y, 13, 16, 0, 0, Math.PI * 2)
+      c.fill()
+    } else stroke('#66343b', 5, x - 20, y, x, y + (smile ? 10 : tired ? -5 : 0), x + 20, y)
+  }
+  if (mood === 'Hurt') stroke('#e4ac84', 22, x + 51, y - 4, x + 91, y - 25)
+  if (mood === 'Thirsty' || fear || mood === 'Exhausted') {
+    c.fillStyle = '#84dcfc'
+    c.beginPath()
+    c.ellipse(x + 93, y - 83 + beat(4) * 7, 9, 17, 0, 0, Math.PI * 2)
+    c.fill()
+  }
+  if (mood === 'Eating' || mood === 'Drinking') {
+    const lift = still || tick - a.lastDecision >= 2
+    c.translate(x + 12, y + (lift ? 57 : 150))
+    const rect = (color: string, x: number, y: number, w: number, h: number) => {
+      c.fillStyle = color
+      c.fillRect(x, y, w, h)
+    }
+    if (mood === 'Drinking') {
+      rect(ink, -32, -54, 64, 116)
+      rect('#519ac0', -26, -46, 52, 102)
+      rect('#bef5ff', -20, -32, 8, 50)
+      rect('#e5bd75', -23, -60, 46, 13)
+    } else {
+      rect('#667f37', -3, -63, 36, 21)
+      c.fillStyle = '#da4136'
+      c.beginPath()
+      c.arc(0, 0, 48, 0, Math.PI * 2)
+      c.fill()
+      rect('#ffab72', -26, -29, 14, 14)
+    }
+  }
+  c.restore()
+  if (rest) {
+    c.fillStyle = '#fff6cc'
+    c.font = 'bold 34px monospace'
+    c.fillText('Z', 215, 45 - 5 * beat(6))
+  }
+}

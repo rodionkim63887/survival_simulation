@@ -5,7 +5,7 @@ export type Roster = 'Living' | 'Dead'
 export function rosterRows(w: World, list: Roster) {
   const identity = (id: number) => `
     <span class="identity">
-      <canvas data-avatar="${id}" width="18" height="21" aria-hidden="true"></canvas>
+      <canvas data-avatar="${id}" width="120" height="104" aria-hidden="true"></canvas>
       <span>${w.roster[id - 1].name} <small>${tag(id)}</small></span>
     </span>`
 

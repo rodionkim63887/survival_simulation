@@ -2,7 +2,10 @@ import { route } from '../sim/navigation.ts'
 import { areaRadius, foodProspect } from '../sim/foraging.ts'
 import { type Agent, type World, type Point, clamp, dist, tag, pos } from '../sim/model.ts'
 import { river, riverBank } from '../sim/world.ts'
-import { character, berry } from './art.ts'
+import { character, surface, berry } from './art.ts'
+import { body, cell } from './characters/body.ts'
+import { artwork } from './characters/atlas.ts'
+import { Motion, modelFor, standing, type Pose } from './characters/motion.ts'
 import { MapCamera } from './camera.ts'
 import { mapRuler, objectScale } from './scale.ts'
 import { terrain } from './terrain.ts'
@@ -28,7 +31,9 @@ export class MapView {
   ctx = this.canvas.getContext('2d')!
   ground!: HTMLCanvasElement
   food = berry()
-  sprites = new Map<number, HTMLCanvasElement[]>()
+  sprites = new Map<string, HTMLCanvasElement>()
+  motion = new Motion()
+  reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   camera!: MapCamera
   scale = 1
   world!: World
@@ -42,6 +47,9 @@ export class MapView {
   beforeStep() {
     this.previous.clear()
     for (const a of this.world.agents) this.previous.set(a, pos(a))
+  }
+  afterStep() {
+    this.motion.update(this.world.agents, this.previous, this.world.tick)
   }
   interpolate(p: Point) {
     const prev = this.previous.get(p as Agent)
@@ -105,6 +113,8 @@ export class MapView {
   }
   set(w: World) {
     this.world = w
+    this.motion = new Motion()
+    this.sprites.clear()
     this.previous.clear()
     this.selected = this.hover = undefined
     this.follow = false
@@ -149,11 +159,11 @@ export class MapView {
   }
   hit(p: Point) {
     let closest: Agent | undefined,
-      min = Math.max(14, this.scale * 16)
+      min = Math.max(14, this.scale * 12)
     for (const a of this.world.agents) {
       const at = this.screen(a)
-      at.y -= 10 * this.scale
-      const d = dist(p, at)
+      at.y -= (a.sex === 'Male' ? 15 : 20) * this.scale
+      const d = Math.hypot(p.x - at.x, (p.y - at.y) * 0.55)
       if (d < min) {
         closest = a
         min = d
@@ -161,13 +171,23 @@ export class MapView {
     }
     return closest
   }
-  sprite(id: number, frame = 0) {
-    if (!this.sprites.has(id))
-      this.sprites.set(
-        id,
-        [0, 1, 2].map((i) => character(id, i)),
-      )
-    return this.sprites.get(id)![frame]
+  // Cache actual frames. Characters with the same design share one set.
+  sprite(id: number, pose: Pose = standing) {
+    const model = modelFor(this.world.roster[id - 1])
+    const oldFrame = pose.clip === 'walk' || pose.clip === 'run' ? [0, 1, 0, 2][pose.frame] : 0
+    const sheet = model === 'Traveler' ? undefined : artwork[model]?.poses
+    const key = sheet ? [model, pose.facing, pose.clip, pose.frame].join('/') : [id, oldFrame].join('/')
+    const cached = this.sprites.get(key)
+    if (cached) return cached
+    let image
+    if (model !== 'Traveler' && sheet) {
+      const ctx = surface(cell.width, cell.height)
+      body(ctx, sheet, model, pose)
+      image = ctx.canvas
+    } else image = character(id, oldFrame)
+    if (this.sprites.size >= 256) this.sprites.delete(this.sprites.keys().next().value!)
+    this.sprites.set(key, image)
+    return image
   }
   draw() {
     if (!this.world) return
@@ -277,7 +297,7 @@ export class MapView {
         const at = camera.screen({ x: x * w.width, y: y * w.height })
         const over = w.agents.some((a) => {
           const p = this.screen(a)
-          return Math.abs(p.x - at.x) < 48 + 12 * s && Math.abs(p.y - at.y - 14 * s) < 13 + 12 * s
+          return Math.abs(p.x - at.x) < 48 + 12 * s && Math.abs(p.y - at.y - 20 * s) < 13 + 12 * s
         })
         el.style.opacity = over ? '.3' : '1'
         el.style.transform =
@@ -289,7 +309,7 @@ export class MapView {
       .sort((a, b) => a.y - b.y)
       .map((a) => ({ a, ...this.screen(a), highlight: a === chosen || a.id === this.hover }))
       .filter(
-        ({ x, y }) => x >= -15 * s && x <= camera.w + 15 * s && y >= -3 * s && y <= camera.h + 32 * s,
+        ({ x, y }) => x >= -15 * s && x <= camera.w + 15 * s && y >= -3 * s && y <= camera.h + 44 * s,
       )
     for (const { a, x, y, highlight } of visible) {
       ellipse({ x, y }, 12 * s, 4.5 * s, '#23391e61')
@@ -297,19 +317,28 @@ export class MapView {
         ellipse({ x, y }, 16 * s, 7 * s, '#fffad5', true)
         ellipse({ x, y }, 14 * s, 5 * s, '#2f543c99', true)
       }
-      const frame = a.moving ? [0, 1, 0, 2][(Math.floor(w.tick / 2) + a.id) % 4] : 0
-      c.save()
-      c.translate(Math.round(x), Math.round(y))
-      c.scale(a.facing, 1)
-      c.drawImage(
-        this.sprite(a.id, frame),
-        -Math.round(15 * s),
-        -Math.round(32 * s),
-        Math.round(30 * s),
-        Math.round(35 * s),
-      )
-      c.restore()
+      const pose = this.motion.pose(a, w.tick, this.reducedMotion.matches)
+      const image = this.sprite(a.id, pose)
+      if (image.width === cell.width) {
+        const size = s * 0.235
+        c.imageSmoothingEnabled = size < 1
+        c.drawImage(
+          image,
+          Math.round(x - cell.footX * size),
+          Math.round(y - cell.footY * size),
+          Math.round(cell.width * size),
+          Math.round(cell.height * size),
+        )
+      } else {
+        c.save()
+        c.imageSmoothingEnabled = false
+        c.translate(Math.round(x), Math.round(y))
+        c.scale(a.facing, 1)
+        c.drawImage(image, -15 * s, -32 * s, 30 * s, 35 * s)
+        c.restore()
+      }
     }
+    c.imageSmoothingEnabled = false
     c.font = '800 11px "Nunito Sans Variable",sans-serif'
     c.textAlign = 'center'
     const labels: { x: number; top: number; width: number }[] = []
@@ -328,7 +357,7 @@ export class MapView {
         c.beginPath()
         const width = Math.ceil(c.measureText(txt).width) + 12
         const cx = clamp(x, width / 2, camera.w - width / 2)
-        const above = y - 32 * s - 17
+        const above = y - (a.sex === 'Male' ? 32 : 43) * s - 17
         const below = y + 6 * s
         const top =
           [above, below, above - 17, below + 17].find(
@@ -343,7 +372,7 @@ export class MapView {
                   p.a !== a &&
                   Math.abs(p.x - cx) < width / 2 + 10 * s &&
                   t < p.y + 3 * s &&
-                  t + 16 > p.y - 30 * s,
+                  t + 16 > p.y - 42 * s,
               ),
           ) ?? clamp(above, 0, camera.h - 16)
         labels.push({ x: cx, top, width })

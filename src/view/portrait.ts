@@ -1,3 +1,6 @@
+import { artwork } from './characters/atlas.ts'
+import { modelFor } from './characters/motion.ts'
+import { face } from './characters/face.ts'
 import type { Agent } from '../sim/model.ts'
 import { appearance, pen, type Ctx } from './art.ts'
 
@@ -15,7 +18,7 @@ export function expression(a: Agent) {
   return 'Alert'
 }
 
-// One 48px bust, drawn only for the inspected agent. Motion is keyed to simulation time.
+// Draw a detailed avatar when available. Retain the small pixel bust for the other models.
 export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false) {
   const { model, ink } = appearance(a.id)
   const { o, b, m, h, s, t, k, e, w } = ink
@@ -37,6 +40,11 @@ export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false) {
     c.canvas.setAttribute('aria-label', label)
   }
 
+  const design = modelFor(a)
+  const texture = design === 'Traveler' ? undefined : artwork[design]?.face
+  const size = texture ? 256 : 48
+  if (c.canvas.width !== size) c.canvas.width = c.canvas.height = size
+  if (texture && design !== 'Traveler') return face(c, design, texture, a, mood, tick, still)
   // Sky and distant hills
   const sky = sleep
     ? ['#28325a', '#515481', '#867cb0']

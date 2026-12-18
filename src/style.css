@@ -965,8 +965,9 @@ dialog[data-roster] article p {
   font-weight: 800;
 }
 .identity canvas {
-  width: 30px;
-  height: 35px;
+  width: 48px;
+  height: 42px;
+  margin-inline: -8px;
   image-rendering: pixelated;
   touch-action: auto;
 }
@@ -1078,4 +1079,80 @@ dialog[data-roster] article p {
     padding-inline: 6px;
     font-size: 13px;
   }
+}
+
+#previewModel {
+  position: relative;
+  height: auto;
+  padding: 0;
+  opacity: 1;
+}
+#previewModel svg {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #17202cda;
+}
+#previewModel:disabled svg {
+  display: none;
+}
+#previewModel:not(:disabled):hover {
+  outline: 2px solid var(--mint);
+}
+#portrait[width='256'] {
+  image-rendering: auto;
+}
+dialog[data-character] {
+  width: min(504px, 94vw);
+}
+dialog[data-character] #content {
+  padding: 0;
+}
+.stage {
+  text-align: center;
+}
+.stage canvas {
+  height: auto;
+  image-rendering: pixelated;
+}
+.stage .turn,
+.stage .playback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.stage .turn {
+  margin: 12px auto;
+}
+.stage .turn strong {
+  width: 112px;
+}
+.stage .turn button {
+  font-size: 24px;
+}
+.stage button,
+.stage select {
+  background: #273444;
+  border-radius: 9px;
+  min-width: 42px;
+}
+.stage button:hover {
+  background: #394a5c;
+}
+.stage .toggle {
+  background: var(--mint);
+  color: #15232a;
+  width: 80px;
+}
+.stage .toggle:hover {
+  background: #9bf9d2;
+}
+.stage small {
+  display: block;
+  margin: 14px 0 18px;
 }
