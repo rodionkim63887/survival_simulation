@@ -1,0 +1,22 @@
+{
+  "name": "kinfield",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "preview": "vite preview",
+    "bench": "node --experimental-strip-types bench.ts"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "lucide": "^1.94.0"
+  }
+}

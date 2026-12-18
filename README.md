@@ -1,0 +1,100 @@
+# Kinfield
+
+A local TypeScript and Canvas 2D simulation of survival and cooperation. Each run starts paused. The default world has 50 individuals and seed 48291. No model service, network API, accounts, or runtime downloads are needed.
+
+## Run locally
+
+Use Node.js 22.18+ or 24+ with npm. Development and tests were verified with Node 24.
+
+```sh
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+Open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.1:5173/). Use `npm run build` to type-check and produce `dist/`, then `npm run preview` to serve that build. Serve the files over HTTP.
+
+## Observation guide
+
+- Choose **Start** or press Space to play and pause. The step button or period key pauses and advances exactly one tick. The circular arrow restarts the current configuration. Speed changes wall-clock playback only.
+- Click a character to inspect it. The crosshair follows it. Scroll to zoom, drag to pan, and use **World** to fit the map and clear the selection. The overview folds up to reveal the top-left corner. Each individual has a unique Japanese given name and a numeric ID. The seed determines the name and sex from two name pools using a separate random stream. Neither affects decisions, physical attributes or sprite appearance.
+- **Overview** shows resources, needs, combat attributes and the change in each trait since birth in percentage points. **Decisions** shows the most recent evaluation, with the best target for each action and item combination. The score is the nonnegative sum of a base value, risk penalty, inertia and seeded noise. **Social** shows the selected individual's own beliefs. **History** includes private collection, consumption and rest events.
+- **Layers** toggles names, IDs, zone labels, cooperative links, perception, movement targets and memories. Select an individual to isolate its perception, targets and memories. Memory rings are gold for food, blue for water, white for shelter and red for danger. Combat flashes red, positive encounters mint, and refusals or partings amber.
+- **Statistics** can stay open during playback. It shows current values and charts over the last 12 simulation minutes, sampled every two seconds. Counts of attacks, violations, successful cooperation and deaths are cumulative. The group list is a snapshot, so its numbering can change. Inventory bands count individuals by units held.
+- **Event log** temporarily pauses playback for filtering by event type, name or text such as `#07`. **Download TXT** saves all matching events in chronological order, including older pages. Clear the filters to download the full run. The UTF-8 file starts with metadata lines prefixed by `#` for the seed, configuration, filters and initial roster. The following tab-separated table includes ticks, seconds, day, time, category, participant IDs, names, sexes and event text. Export before restarting or reloading. A timestamp includes the simulated clock and tick. The clock starts at 08:00 and advances one day per 240 simulation seconds. Time of day is informational.
+- **Settings** or the seed button opens the configuration. **Apply & restart** clears the run. **Defaults** and **Random seed** edit the form before applying. Runs live in memory. Reloading returns to defaults.
+
+## Behavioral rules
+
+Each tick costs 0.1 simulation seconds. A seeded generator drives initialization, decisions, combat, resource growth and learning. The canvas interpolates between ticks using separate decorative randomness. Changing display layers, frame rate, speed or camera leaves the sequence of simulation states unchanged. A suspended tab drops wall-clock time beyond a half-second frame gap. Replay the same seed and configuration with the same code and JS engine to compare states at equal ticks.
+
+### Environment and needs
+
+The continuous world is 56% as high as it is wide. The forest has the greatest density of edible plants. Each harvest removes one plant and supplies one food unit. The river and its access strip provide unlimited water, subject to capacity. Everyone knows the river and the two bridges from the start. Individuals can walk along the banks and collect water from the access strip or bridge decks. Open water is impassable. Travelers compare routes via the two bridges, steer along curved banks and finish crossings on the deck. Trees, rocks and trails are scenery. Food, shelters, hazards and other individuals still require local perception or reports.
+
+Food satisfaction, hydration and energy decline. Moving costs extra energy. One consumed unit restores up to 49 percentage points. Empty food satisfaction and hydration drain health independently. If both are empty on a lethal tick the recorded cause is dehydration. Rest restores energy, and restores health if fed and hydrated. Shelters accelerate both. Death permanently removes the individual and its partnerships, with no reproduction or replacement.
+
+### Perception, utility and memory
+
+The chooser sees personal state and a local observation. Nearby individuals expose visible condition, supplies, strength and signs of hostility. Nearby partners can communicate search destinations. The chooser has no world roster, global resource list or global reputation. Locations carry an observation time, confidence and optional source. Reliability declines exponentially. Revisiting a depleted location removes the stale food belief. Reports are weighted by trust and familiarity. Encounter records lose emotional intensity over time.
+
+Utility compares exploration, searching, collecting, consuming, resting, seeking shelter, avoiding danger, fleeing, approaching, sharing or requesting goods, exchanging information, forming or leaving partnerships, joint searches, regrouping, attacking, defending and robbery. Only feasible options compete. A current movement gets an inertia bonus. Minimum commitments are 13 ticks for travel, 17 for flight, 24 for rest and 4 otherwise. Completion, missing targets, a source coming within reach or an attack can interrupt a commitment. The configured interval controls normal reconsideration after these minimums.
+
+### Relationships and conflict
+
+Trust, familiarity and personal fear range from 0 to 1. Affinity is signed from −1 to 1. Each direction changes independently. General fear is separate. A proposal competes with the initiator's other actions, then the recipient independently evaluates it. A partnership is a mutual edge. Groups are connected components of these edges, computed for observation only. There are no assigned roles. Partners may pursue the same search target, pass along discoveries, share, refuse, assist in combat, betray or leave. A **Regroup** decision encourages partners to stay close without stacking on the same spot. Interest depends on separation, loyalty, sociability, trust, affinity, travel cost and personal urgency. Individuals track visible partners or try a fading last sighting for about 46 simulation seconds. Food, water, energy, health or fear can interrupt ongoing shared travel. Successful cooperation counts accepted partnerships, successful exchanges and combat assistance.
+
+Strength, experience, health, energy, fear, nearby willing help and bounded randomness determine combat power. Both parties spend energy and risk injury. Winners gain experience. A successful robbery transfers one unit if available. Victims may counterattack or escape. A fresh hostile action is interrupted if either participant is inside the marked sanctuary. Only the initiator loses everything carried, is expelled and gains discomfort and a learned aversion. A defensive counter inside the sanctuary does no damage and incurs no penalty.
+
+Experience nudges traits according to adaptability, the current trait, context and seeded variation. One adjustment is capped at 2.5 percentage points. Changes of at least five points since the last report generate a learning event. Adaptability itself is the individual learning coefficient.
+
+## Configuration
+
+Defaults live in `src/sim/model.ts`. Form bounds and units live in `src/view/details.ts`. Rates use simulation seconds.
+
+| Parameter | Default | Meaning |
+| --- | ---: | --- |
+| seed | 48291 | Unsigned 32-bit seed |
+| population | 50 | Initial living individuals, 1–150 |
+| width | 1500 | World units, also scales zones and height |
+| maxPlants | 68 | Upper bound on available plants |
+| regrowth | 0.8 | Plant creation attempts per second up to the cap |
+| hunger / thirst / fatigue | 0.006 / 0.008 / 0.004 | Base satisfaction, hydration and energy loss per second |
+| capacity | 3 | Separate limit for each resource |
+| perception | 175 | Base radius, varied by up to 20% per individual |
+| damage | 0.23 | Combat injury scale |
+| combatNoise | 0.18 | Maximum absolute random power adjustment per side |
+| learning | 1 | Multiplier for trait changes, zero freezes traits |
+| punishment | 0.58 | Discomfort added on expulsion |
+| expulsion | 60 | Relocation distance beyond the sanctuary boundary |
+| decisionTicks | 8 | Normal utility evaluation interval in ticks |
+
+## Code map
+
+| File | Responsibility |
+| --- | --- |
+| src/sim/model.ts | Shared types, defaults, random stream, logging and learning |
+| src/sim/world.ts | Continuous geometry, resources and initial population |
+| src/sim/identity.ts | Seeded names, sex and roster |
+| src/sim/navigation.ts | Riverbank steering, bridge routes and collision constraints |
+| src/sim/perception.ts | Local observations, beliefs and directional relationship updates |
+| src/sim/utility.ts | Candidate generation, scoring, target selection and debugging data |
+| src/sim/social.ts | Proposals, transfers, information exchange and dissolution |
+| src/sim/combat.ts | Combat resolution, assistance and sanctuary enforcement |
+| src/sim/engine.ts | Fixed tick, interruption, movement, needs, action execution and death |
+| src/sim/stats.ts | Read-only group detection and metric sampling |
+| src/view/art.ts, terrain.ts, map.ts | Pixel sprites, cached terrain, camera, hit testing and rendering |
+| src/view/details.ts | Inspector, charts, log and configuration markup |
+| src/view/log.ts | Filtering and tab-separated text export |
+| src/main.ts | Wall clock, controls, selection and browser UI |
+
+The engine rotates the first mover each tick to distribute priority for contested resources. Space queries use direct scans, suited to the default population. Location memory is capped at 120 entries per individual and private history at 40 events. The global log is retained in memory until restart or reload, with 250 events shown per page. Memory usage grows with the number of events.
+
+## Verification
+
+```sh
+npm test
+npm run bench
+npm run bench -- 976 4000
+```
+
+The tests exercise the headless engine, including deterministic replay, memory, safe-zone enforcement, river access, combat assistance, cooperation and long-run invariants. The benchmark accepts seed and tick count and prints observed actions, group sizes, population and event totals. It excludes rendering and browser costs. Outcomes vary with the seed and parameters.

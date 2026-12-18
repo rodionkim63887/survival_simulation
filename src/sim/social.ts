@@ -1,0 +1,108 @@
+import { type Agent, type World, type Resource, clamp, record, learn, tag } from './model.ts'
+import { relation, adjust, reliability, remember } from './perception.ts'
+
+function goodwill(a: Agent, b: Agent) {
+  const l = a.relations.get(b.id)
+  return (
+    0.33 * a.traits.sociability +
+    0.34 * (l?.trust ?? 0.38) +
+    0.22 * (l?.affinity ?? 0) +
+    0.13 * (l?.familiarity ?? 0) -
+    0.25 * a.fear -
+    0.05 * a.partners.size
+  )
+}
+export function leave(w: World, a: Agent, b: Agent, betrayal = false) {
+  if (!a.partners.delete(b.id)) return
+  b.partners.delete(a.id)
+  const l = b.relations.get(a.id)
+  if (l) adjust(l, betrayal ? 'Betrayed' : 'Parted', -0.09, -0.07)
+  if (betrayal) learn(w, b, 'sociability', -0.04)
+  record(w, 'Social', tag(a.id) + ' left ' + tag(b.id) + '’s partnership', a, b)
+}
+
+export function exchange(w: World, from: Agent, to: Agent) {
+  const l = relation(to, from, w.tick)
+  const weight = 0.13 + 0.62 * l.trust + 0.22 * l.familiarity
+  const places = from.memory.filter((m) => m.kind !== 'visited' && m.source !== to.id)
+  const contacts = [...from.relations.values()].filter(
+    (n) => n.id !== to.id && n.source !== to.id && n.last !== 'Sighted',
+  )
+  const report = contacts[Math.floor(w.rng() * contacts.length)]
+  if (report && (!places.length || w.rng() < 0.4)) {
+    const r = relation(to, report, w.tick, from.id)
+    const influence = 0.19 * weight * (1 - 0.8 * r.familiarity) * Math.exp((report.seen - w.tick) / 1800)
+    r.trust += influence * (report.trust - r.trust)
+    r.affinity += influence * (report.affinity - r.affinity)
+    r.fear += influence * (report.fear - r.fear)
+    if (r.seen < 0) r.last = 'Heard about ' + tag(report.id) + ' · ' + report.last.split(' · ').at(-1)
+    return 'a report on ' + tag(report.id)
+  }
+  if (places.length) {
+    const m = places[Math.floor(w.rng() * places.length)]
+    remember(to, { ...m, confidence: weight * reliability(m, w.tick), tick: w.tick, source: from.id })
+    return m.kind === 'danger' ? 'a warning' : m.kind + ' coordinates'
+  }
+  return 'a greeting'
+}
+
+export function transfer(w: World, a: Agent, b: Agent, item: Resource, stealing = false) {
+  if (!a.bag[item] || b.bag[item] >= w.config.capacity) return false
+  a.bag[item]--
+  b.bag[item]++
+  if (stealing) record(w, 'Theft', tag(b.id) + ' stole ' + item + ' from ' + tag(a.id), b, a)
+  else {
+    record(w, 'Sharing', tag(a.id) + ' gave ' + item + ' to ' + tag(b.id), a, b)
+    learn(w, a, 'generosity', 0.026)
+  }
+  return true
+}
+export function interact(w: World, a: Agent, b: Agent) {
+  const ab = relation(a, b, w.tick),
+    ba = relation(b, a, w.tick)
+  const { action, item } = a.plan
+  a.socialAfter = w.tick + 30 + Math.round(w.rng() * 55)
+  let success = true
+  let label = 'Greeted'
+  if (action === 'Cooperate') {
+    if (a.partners.has(b.id)) return
+    success = w.rng() < clamp(goodwill(b, a) + 0.12 * (1 - b.energy))
+    if (success) {
+      a.partners.add(b.id)
+      b.partners.add(a.id)
+      label = 'Joined forces'
+      record(w, 'Social', tag(a.id) + ' and ' + tag(b.id) + ' teamed up', a, b)
+      exchange(w, b, a)
+      exchange(w, a, b)
+    }
+  } else if ((action === 'Share resources' || action === 'Request resources') && item) {
+    const request = action === 'Request resources'
+    const chance =
+      goodwill(b, a) +
+      0.55 * b.traits.generosity -
+      0.45 * (1 - b[item]) +
+      (b.partners.has(a.id) ? 0.18 : 0)
+    success = request ? w.rng() < chance && transfer(w, b, a, item) : transfer(w, a, b, item)
+    label = 'Shared ' + item
+  } else if (action === 'Share information') {
+    label = 'Exchanged information'
+    record(w, 'Sharing', tag(a.id) + ' gave ' + tag(b.id) + ' ' + exchange(w, a, b), a, b)
+  } else {
+    record(w, 'Social', tag(a.id) + ' greeted ' + tag(b.id), a, b)
+  }
+  if (success) {
+    adjust(ab, label, 0.045, 0.07, -0.04)
+    adjust(ba, label, 0.075, 0.09, -0.05)
+    if (action !== 'Approach') {
+      w.counts.cooperation++
+      for (const s of [a, b]) {
+        learn(w, s, 'sociability', 0.018)
+        if (s.partners.size) learn(w, s, 'loyalty', 0.012)
+      }
+    }
+  } else {
+    adjust(ab, 'Refused', -0.065, -0.085)
+    learn(w, a, 'sociability', -0.012)
+    record(w, 'Social', tag(b.id) + ' declined ' + tag(a.id) + '’s request', a, b)
+  }
+}
