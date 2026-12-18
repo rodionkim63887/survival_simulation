@@ -15,7 +15,8 @@ export function face(
   tick: number,
   still: boolean,
 ) {
-  const yumi = model === 'Yumi',
+  const tatsuya = model === 'Tatsuya',
+    yumi = model === 'Yumi',
     rest = mood === 'Resting',
     smile = mood === 'Friendly',
     fear = mood === 'Frightened',
@@ -32,10 +33,10 @@ export function face(
   c.save()
   c.translate(128 + (fear ? beat(1) * 2 : 0), 4 + beat(a.moving ? 2 : 8) * 2 + (tired ? 4 : 0))
   c.scale(0.455, 0.455)
-  c.translate(yumi ? -231 : -256, 0)
+  c.translate(tatsuya ? -251 : yumi ? -231 : -256, 0)
   c.drawImage(texture, 0, 0)
   const ink = '#361e2e',
-    skin = yumi ? '#ffe5cf' : '#ffe4cb'
+    skin = tatsuya ? '#f6c194' : yumi ? '#ffe5cf' : '#ffe4cb'
   const stroke = (color: string, width: number, ...pts: number[]) => {
     c.beginPath()
     c.moveTo(pts[0], pts[1])
@@ -45,25 +46,27 @@ export function face(
     c.stroke()
   }
   for (const sign of [-1, 1]) {
-    const x = yumi ? 232 + sign * 60 : 260 + sign * 56
-    const y = yumi ? 300 : 282
+    const x = tatsuya ? 251 + sign * 54 : yumi ? 232 + sign * 60 : 260 + sign * 56
+    const y = tatsuya ? 264 : yumi ? 300 : 282
     if (closed || tired) {
       c.fillStyle = skin
-      c.fillRect(x - 38, y - 34, 76, closed ? 71 : 29)
+      if (tatsuya) c.fillRect(x - 43, y - 19, 88, closed ? 40 : 16)
+      else c.fillRect(x - 38, y - 34, 76, closed ? 71 : 29)
       const curve = smile ? -8 : 6
       const lid = y + (closed ? 11 : -4)
       stroke(ink, 9, x - 32, lid, x - 13, lid + curve, x + 17, lid + curve, x + 31, lid)
     }
     if (fight || fear) {
-      const brow = y - 38
+      const brow = y - (tatsuya ? 34 : 38)
       stroke(ink, 10, x - sign * 24, brow + (fight ? 14 : -6), x + sign * 24, brow + (fight ? -5 : 13))
     }
   }
-  const x = yumi ? 232 : 257,
-    y = yumi ? 387 : 362
+  const x = tatsuya ? 253 : yumi ? 232 : 257,
+    y = tatsuya ? 367 : yumi ? 387 : 362
   if (smile || rest || tired || fight || fear || mood === 'Eating') {
     c.fillStyle = skin
-    c.fillRect(x - 28, y - 10, 56, 25)
+    if (tatsuya) c.fillRect(x - 36, y - 7, 72, 20)
+    else c.fillRect(x - 28, y - 10, 56, 25)
     if (fear || mood === 'Eating') {
       c.fillStyle = '#873347'
       c.beginPath()

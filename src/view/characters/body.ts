@@ -1,8 +1,9 @@
+import { tatsuya } from './tatsuya.ts'
 import { pen, type Ctx } from '../art.ts'
 import { weapons, type Pose } from './motion.ts'
 import { restCell, type Featured } from './atlas.ts'
 
-// Both reference strips share the same registration. Foot anchors never move as
+// The reference strips share the same registration. Foot anchors never move as
 // animation cells change. Leave room on either side for extended weapons.
 export const cell = { width: 240, height: 208, footX: 120, footY: 192 }
 const front = 0,
@@ -84,23 +85,18 @@ function withoutBlade(c: Ctx) {
   c.clip()
 }
 
-export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Pose) {
+function drawDress(
+  c: Ctx,
+  sheet: CanvasImageSource,
+  model: 'Yumi' | 'Saori',
+  pose: Pose,
+  offset: number,
+) {
   const { facing, clip, frame } = pose
   const angle = Math.abs(facing)
-  c.save()
-  c.translate(cell.footX, cell.footY)
-  if (facing < 0) c.scale(-1, 1)
-  if (clip === 'rest') {
-    seated(c, sheet, model, angle, frame)
-    c.restore()
-    return
-  }
   const walking = clip === 'walk' || clip === 'run'
-  const attack = clip === 'attack',
-    guard = clip === 'guard',
-    ready = attack || guard
-  const gather = clip === 'gather' || clip === 'fill'
-  const consume = clip === 'eat' || clip === 'drink'
+  const guard = clip === 'guard'
+  const ready = clip === 'attack' || guard
   const longStep = walking && frame % 2 === 1 && angle !== 0 && angle !== 4
   const useGrip = (ready || (longStep && frame === 1)) && angle < 3
   const base = useGrip
@@ -108,11 +104,6 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
     : longStep && angle < 3
       ? stride
       : [front, idle, profile, rear, rear][angle]
-  const lean = clip === 'hit' ? [-7, -3][frame] : attack ? [-3, 0, 7, 3][frame] : 0
-  const bounce = walking && frame % 2 === 0 ? (clip === 'run' ? 6 : 4) : 0
-  const offset = gather ? 5 + frame * 5 : guard ? 4 + frame * 2 : clip === 'idle' ? frame * 2 : -bounce
-  c.translate(lean, offset - 187)
-
   // Source cells are 160 x 192. Only the profile faces left in the original.
   function part(index: number, x: number, y: number, w: number, h: number, dx = 0, dy = 0) {
     c.save()
@@ -190,6 +181,34 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
     c.restore()
     part(armed, 86, 105, 12, 14)
   }
+}
+
+export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Pose) {
+  const { facing, clip, frame } = pose
+  const angle = Math.abs(facing)
+  c.save()
+  c.translate(cell.footX, cell.footY)
+  if (facing < 0) c.scale(-1, 1)
+  if (clip === 'rest') {
+    if (model === 'Tatsuya') {
+      c.imageSmoothingEnabled = false
+      c.drawImage(sheet, 0, 0, 84, 60, -84, -114 + frame * 2, 168, 120 - frame * 2)
+    } else seated(c, sheet, model, angle, frame)
+    c.restore()
+    return
+  }
+  const walking = clip === 'walk' || clip === 'run'
+  const attack = clip === 'attack',
+    guard = clip === 'guard'
+  const gather = clip === 'gather' || clip === 'fill'
+  const consume = clip === 'eat' || clip === 'drink'
+  const lean = clip === 'hit' ? [-7, -3][frame] : attack ? [-3, 0, 7, 3][frame] : 0
+  const bounce = walking && frame % 2 === 0 ? (clip === 'run' ? 6 : 4) : 0
+  const offset = gather ? 5 + frame * 5 : guard ? 4 + frame * 2 : clip === 'idle' ? frame * 2 : -bounce
+  c.translate(lean, offset - 187)
+
+  if (model === 'Tatsuya') tatsuya(c, sheet, pose, offset)
+  else drawDress(c, sheet, model, pose, offset)
   if (consume || gather) {
     const { box, oval } = pen(c)
     c.save()

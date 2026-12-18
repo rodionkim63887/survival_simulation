@@ -96,7 +96,11 @@ export function preview(
     ctx.drawImage(background, 0, 0, 320, 208)
     const bodyFrame = clip === 'rest' ? Math.floor((frame * 2) / count) : frame
     ctx.drawImage(sprite({ facing: angles[direction], clip, frame: bodyFrame }), 160 - cell.footX, 0)
-    if (clip === 'rest') drawSleep(ctx, 202, 107, 2.4, frame)
+    if (clip === 'rest') {
+      const reclining = model === 'Tatsuya'
+      const side = reclining && angles[direction] >= 0 ? -1 : 1
+      drawSleep(ctx, 160 + side * 42, reclining ? 78 : 107, 2.4, frame, side)
+    }
     if (playing)
       timer = window.setTimeout(() => {
         frame = (frame + 1) % count

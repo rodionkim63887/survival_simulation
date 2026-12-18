@@ -8,7 +8,7 @@ import type { Pose } from '../src/view/characters/motion.ts'
 const directions = [0, 1, 2, 3, 4, -3, -2, -1] as const
 
 // Track vertical canvas transforms so the joins are tested in screen space.
-function slices(model: 'Yumi' | 'Saori', pose: Pose) {
+function slices(model: 'Yumi' | 'Saori' | 'Tatsuya', pose: Pose) {
   let y = 0,
     scale = 1
   const stack: [number, number][] = []
@@ -39,6 +39,7 @@ function slices(model: 'Yumi' | 'Saori', pose: Pose) {
     ) {
       draws.push({ x, top, bottom: top + h, start: y + dy * scale, end: y + (dy + dh) * scale })
     },
+    rotate() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
@@ -80,6 +81,32 @@ test('boots meet the moving hem on every walk and run frame', () => {
           assert.equal(boots.filter((p) => Math.abs(p.start - hem.end) < 0.001).length, 2)
           assert.ok(Math.abs(Math.max(...boots.map((p) => p.end)) - cell.footY) < 0.001)
         }
+})
+
+test('Tatsuya uses one reclining cell and keeps both breathing frames grounded', () => {
+  const png = readFileSync(new URL('../src/view/characters/assets/tatsuya-rest.png', import.meta.url))
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [168, 120])
+  for (const facing of directions) {
+    const poses = [0, 1].map((frame) => {
+      const parts = slices('Tatsuya', { clip: 'rest', facing, frame })
+      assert.equal(parts.length, 1)
+      const [p] = parts
+      assert.deepEqual([p.x, p.top, p.bottom], [0, 0, 60])
+      return p
+    })
+    assert.equal(poses[0].end, poses[1].end)
+    assert.notEqual(poses[0].start, poses[1].start)
+  }
+})
+
+test('Tatsuya keeps a planted boot and excludes the original single-handed sword in every direction', () => {
+  for (const facing of directions)
+    for (const clip of ['attack', 'guard', 'walk', 'run'] as const)
+      for (let frame = 0; frame < (clip === 'guard' ? 2 : 4); frame++) {
+        const parts = slices('Tatsuya', { clip, facing, frame })
+        assert.ok(parts.every((p) => p.x < 5 * 160 || p.bottom <= 100))
+        assert.ok(Math.abs(Math.max(...parts.map((p) => p.end)) - cell.footY) < 0.001)
+      }
 })
 
 test('two narrow sleep letters animate in place and loop on either side of the character', () => {

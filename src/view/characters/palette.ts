@@ -30,8 +30,10 @@ export type Palette = { hair: number; dress: number }
 // never changes another villager's appearance.
 export function castColors(seed: number, roster: Identity[]) {
   const draw = random(seed ^ 0x57a3e9f1)
+  // Separate stream keeps existing villagers' colors stable.
+  const drawTatsuya = random(seed ^ 0x74a750c9)
   const colors = new Map<number, Palette>()
-  const pool: Record<Featured, Palette[]> = { Yumi: [], Saori: [] }
+  const pool: Record<Featured, Palette[]> = { Yumi: [], Saori: [], Tatsuya: [] }
   for (const a of roster) {
     const model = modelFor(a)
     if (model === 'Traveler') continue
@@ -40,7 +42,7 @@ export function castColors(seed: number, roster: Identity[]) {
       for (let h = 0; h < hair.length; h++)
         for (let d = 0; d < cloth.length; d++) bag.push({ hair: h, dress: d })
     }
-    const index = Math.floor(draw() * bag.length)
+    const index = Math.floor((model === 'Tatsuya' ? drawTatsuya() : draw()) * bag.length)
     colors.set(a.id, bag.splice(index, 1)[0])
   }
   return colors
@@ -107,9 +109,52 @@ function saoriHair(sheet: Sheet, cell: number, x: number, y: number) {
   return inside(x, y, braids[cell])
 }
 
+// Follow Tatsuya's hairline and beard around the ears and jaw. His resting
+// sheet is one reclining figure, with the hands directly behind the head.
+// prettier-ignore
+const tousled = [
+  [0,0,160,0,160,68,101,68,101,54,105,51,101,42,98,31,86,30,82,34,75,33,71,43,64,40,60,49,53,51,55,64,0,64],
+  [0,0,160,0,160,74,90,74,90,63,94,61,93,53,89,50,83,54,77,49,71,37,64,31,56,31,54,40,0,40],
+  [0,0,160,0,160,52,104,52,101,72,65,72,61,50,0,50],
+  [0,0,160,0,160,64,106,64,104,35,100,31,90,31,86,34,79,32,76,44,68,40,64,51,58,51,57,62,0,62],
+  [0,0,160,0,160,43,109,43,107,33,98,30,94,37,86,34,81,44,79,55,72,51,68,55,70,64,74,67,70,73,0,73],
+  [0,0,160,0,160,43,108,43,105,31,96,30,92,38,85,35,78,54,70,51,67,57,68,66,72,68,70,73,0,73],
+]
+// prettier-ignore
+const tatsuyaLocks = [0,0,512,0,512,311,392,311,389,256,373,251,356,263,347,194,323,154,280,150,242,150,208,152,210,193,223,212,207,208,189,176,181,182,184,212,162,186,149,216,144,262,128,250,116,259,114,304,0,304]
+// prettier-ignore
+const whiskers = [145,299,164,337,190,374,231,409,242,406,245,390,258,390,263,406,280,408,320,369,349,313,354,289,355,361,280,436,226,436,144,360]
+// prettier-ignore
+const recliningHair = [0,0,82,0,77,44,70,54,65,36,56,29,42,32,44,41,37,39,37,53,43,62,50,63,59,66,68,60,71,54,68,67,45,70,38,64,35,58,30,57,28,63,16,62,0,59]
+
+function tatsuyaMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  const face = sheet === 'face'
+  const rest = sheet === 'rest'
+  if (y >= (face ? 450 : rest ? 58 : 76) && g - b >= 6 && r < 148) {
+    if (face && g >= r - 1) return -1
+    if (rest && x < 94 && r - g < 12) return -1
+    if (!face && !rest && y <= 144 && (y < 114 || y > 122) && g - b > (r - g) * 1.04) return -1
+  }
+  if (r - g < 5 || g - b < 3) return 0
+  if (face) {
+    const moustache = x >= 194 && x <= 312 && y >= 341 && y < 359 && r < 196
+    return moustache || inside(x, y, tatsuyaLocks) || inside(x, y, whiskers) ? 1 : 0
+  }
+  if (rest) {
+    const moustache = x >= 50 && x <= 67 && y >= 54 && y < 60 && r < 202
+    return moustache || inside(x, y, recliningHair) ? 1 : 0
+  }
+  if (y >= 75) return 0
+  const cell = Math.floor(x / 160)
+  const local = x % 160
+  const beard = y >= 61 && r < 185 && (cell !== 1 || local < 81) && (cell < 4 || local > 77)
+  return beard || inside(local, y, tousled[cell]) ? 1 : 0
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (model === 'Tatsuya') return tatsuyaMaterial(sheet, x, y, r, g, b)
   const face = sheet === 'face',
     rest = sheet === 'rest'
   const cell = face ? 0 : Math.floor(x / (rest ? 128 : 160))
@@ -183,8 +228,12 @@ const hairTones = hair.map(gradient),
 // magnitude stores its original shading, normalized for each source dye.
 export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray, width: number) {
   const mask = new Int16Array(pixels.length / 4)
-  const hairMid = model === 'Yumi' ? (sheet === 'face' ? 78 : 96) : 196
-  const dressMid = model === 'Yumi' ? (sheet === 'face' ? 86 : 105) : sheet === 'face' ? 112 : 135
+  const portrait = sheet === 'face'
+  const [hairMid, dressMid] = {
+    Yumi: portrait ? [78, 86] : [96, 105],
+    Saori: [196, portrait ? 112 : 135],
+    Tatsuya: [portrait ? 165 : 146, portrait ? 79 : 108],
+  }[model]
   for (let p = 0; p < mask.length; p++) {
     const i = 4 * p
     if (pixels[i + 3] < 12) continue

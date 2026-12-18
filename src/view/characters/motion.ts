@@ -1,12 +1,17 @@
 import type { Agent, Identity, Point } from '../../sim/model.ts'
 
-export type Model = 'Yumi' | 'Saori' | 'Traveler'
-export const weapons = { Yumi: 'Rapier', Saori: 'Broadsword', Traveler: 'Unarmed' } as const
+export type Model = 'Yumi' | 'Saori' | 'Tatsuya' | 'Traveler'
+export const weapons = {
+  Yumi: 'Rapier',
+  Saori: 'Broadsword',
+  Tatsuya: 'Two-handed greatsword',
+  Traveler: 'Unarmed',
+} as const
 
-// The two names always get their own design. Other villagers reuse costumes
+// Named characters always get their own design. Other villagers reuse costumes
 // without consuming simulation randomness or changing their identity.
 export function modelFor(a: Identity): Model {
-  if (a.sex === 'Male') return 'Traveler'
+  if (a.sex === 'Male') return a.name === 'Tatsuya' ? 'Tatsuya' : 'Traveler'
   if (a.name === 'Yumi' || a.name === 'Saori') return a.name
   return a.id % 2 ? 'Yumi' : 'Saori'
 }

@@ -166,9 +166,14 @@ export class MapView {
       min = Math.max(14, this.scale * 12)
     for (const a of this.world.agents) {
       const at = this.screen(a)
-      const short = a.sex === 'Male' || this.motion.pose(a, this.world.tick).clip === 'rest'
-      at.y -= (short ? 15 : 20) * this.scale
-      const d = Math.hypot(p.x - at.x, (p.y - at.y) * 0.55)
+      const model = modelFor(a)
+      const rest = this.motion.pose(a, this.world.tick).clip === 'rest'
+      const reclining = rest && model === 'Tatsuya'
+      at.y -= (reclining ? 12 : model === 'Traveler' || rest ? 15 : 20) * this.scale
+      const d = Math.hypot(
+        (p.x - at.x) * (reclining ? 0.65 : 1),
+        (p.y - at.y) * (reclining ? 0.9 : 0.55),
+      )
       if (d < min) {
         closest = a
         min = d
@@ -322,11 +327,11 @@ export class MapView {
       .sort((a, b) => a.y - b.y)
       .map((a) => {
         const pose = this.motion.pose(a, w.tick, this.reducedMotion.matches)
-        const height = (a.sex === 'Male' || pose.clip === 'rest' ? 32 : 43) * s
+        const height = (modelFor(a) === 'Traveler' || pose.clip === 'rest' ? 32 : 43) * s
         return { a, ...this.screen(a), pose, height, highlight: a === chosen || a.id === this.hover }
       })
       .filter(
-        ({ x, y }) => x >= -15 * s && x <= camera.w + 15 * s && y >= -3 * s && y <= camera.h + 44 * s,
+        ({ x, y }) => x >= -28 * s && x <= camera.w + 28 * s && y >= -3 * s && y <= camera.h + 44 * s,
       )
     for (const { a, x, y, highlight, pose } of visible) {
       ellipse({ x, y }, 12 * s, 4.5 * s, '#23391e61')
@@ -358,18 +363,28 @@ export class MapView {
     const trails: Point[] = []
     for (const p of visible) {
       if (p.pose.clip !== 'rest') continue
-      const y = p.y - 17 * s
-      const right = p.x + 11 * s
-      // Put the trail on the free side when characters share a shelter.
+      const reclining = modelFor(p.a) === 'Tatsuya'
+      const trailBase = (reclining ? 26 : 17) * s
+      const y = p.y - trailBase
+      // Start by the head, moving to the free side in a crowded shelter.
+      const preferred = reclining && p.pose.facing >= 0 ? -1 : 1
+      const left = p.x + preferred * 11 * s - (preferred < 0 ? trailWidth : 0)
       const crowded = trails.some(
-        (t) => Math.abs(t.y - y) < trailHeight && Math.abs(t.x - right) < trailWidth,
+        (t) => Math.abs(t.y - y) < trailHeight && Math.abs(t.x - left) < trailWidth,
       )
-      const side = right + trailWidth > camera.w || (crowded && p.x > 11 * s + trailWidth) ? -1 : 1
+      const side =
+        left < 0
+          ? 1
+          : left + trailWidth > camera.w
+            ? -1
+            : crowded && Math.min(p.x, camera.w - p.x) > 11 * s + trailWidth
+              ? -preferred
+              : preferred
       const x = p.x + side * 11 * s
       const time = this.reducedMotion.matches ? 0 : w.tick + p.a.id * 7
       drawSleep(c, x, y, sleepScale, time, side)
       trails.push({ x: side === 1 ? x : x - trailWidth, y })
-      p.height = Math.max(p.height, 17 * s + trailHeight)
+      p.height = Math.max(p.height, trailBase + trailHeight)
     }
     c.imageSmoothingEnabled = false
     c.font = '800 11px "Nunito Sans Variable",sans-serif'

@@ -6,19 +6,30 @@ import { createWorld } from '../src/sim/world.ts'
 test('each model uses all 64 seeded combinations before repeating, independently of the simulation', () => {
   const w = createWorld(),
     other = createWorld()
-  const roster = ['Yumi', 'Saori'].flatMap((name, index) =>
-    Array.from({ length: 65 }, (_, i) => ({ id: index * 65 + i + 1, name, sex: 'Female' as const })),
+  const roster = ['Yumi', 'Saori', 'Tatsuya'].flatMap((name, index) =>
+    Array.from({ length: 65 }, (_, i) => ({
+      id: index * 65 + i + 1,
+      name,
+      sex: name === 'Tatsuya' ? ('Male' as const) : ('Female' as const),
+    })),
   )
   const colors = castColors(w.config.seed, roster)
   assert.deepEqual(colors, castColors(w.config.seed, roster))
   assert.notDeepEqual(colors, castColors(w.config.seed + 1, roster))
-  for (const first of [1, 66]) {
+  for (const first of [1, 66, 131]) {
     const pairs = new Set(Array.from({ length: 64 }, (_, i) => JSON.stringify(colors.get(first + i))))
     assert.equal(pairs.size, 64)
     assert.ok(pairs.has(JSON.stringify(colors.get(first + 64))))
   }
   const cast = castColors(w.config.seed, w.roster)
-  for (const a of w.roster) assert.equal(cast.has(a.id), a.sex === 'Female')
+  const originals = castColors(
+    w.config.seed,
+    w.roster.filter((a) => a.name !== 'Tatsuya'),
+  )
+  for (const a of w.roster) {
+    assert.equal(cast.has(a.id), a.sex === 'Female' || a.name === 'Tatsuya')
+    if (a.name !== 'Tatsuya') assert.deepEqual(cast.get(a.id), originals.get(a.id))
+  }
   assert.equal(w.rng(), other.rng())
 })
 
@@ -65,4 +76,23 @@ test('Yumi’s purple eyes, hair and dress have separate masks even for identica
   const mask = dyeMask('Yumi', 'poses', pixels, w)
   assert.equal(mask[eye], 0)
   assert.ok(mask[bangs] > 0 && mask[dress] < 0)
+})
+
+test('Tatsuya dyes hair, beard and tunic without recoloring skin, boots or belts', () => {
+  for (const [sheet, width, height, locks, beard, cloth, skin, leather] of [
+    ['poses', 960, 192, [72, 17], [78, 72], [65, 93], [81, 51], [74, 119]],
+    ['face', 512, 600, [195, 90], [252, 416], [102, 540], [250, 276], [389, 525]],
+    ['rest', 168, 120, [41, 20], [55, 67], [46, 80], [57, 49], [153, 109]],
+  ] as const) {
+    const index = ([x, y]: readonly number[]) => y * width + x
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (const point of [locks, beard, skin, leather]) pixels.set([154, 108, 78, 255], 4 * index(point))
+    pixels.set([84, 85, 63, 255], 4 * index(cloth))
+    const mask = dyeMask('Tatsuya', sheet, pixels, width)
+    assert.ok(mask[index(locks)] > 0)
+    assert.equal(mask[index(locks)], mask[index(beard)])
+    assert.ok(mask[index(cloth)] < 0)
+    assert.equal(mask[index(skin)], 0)
+    assert.equal(mask[index(leather)], 0)
+  }
 })

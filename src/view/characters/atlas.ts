@@ -2,7 +2,7 @@ import { dyeMask, tint, type Palette, type Sheet } from './palette.ts'
 import { surface } from '../art.ts'
 import type { Model } from './motion.ts'
 export type Featured = Exclude<Model, 'Traveler'>
-type Art = Record<Sheet, (colors: Palette) => HTMLCanvasElement>
+type Art = Record<Sheet, (colors: Palette) => CanvasImageSource>
 export const artwork: Partial<Record<Featured, Art>> = {}
 
 async function texture(url: URL) {
@@ -12,11 +12,11 @@ async function texture(url: URL) {
   return image
 }
 
-// Render the seated art on a coarser grid to match the standing sprites.
+// Render resting art on a coarser grid to match the standing sprites.
 // Keep the full source sheet intact for future adjustments.
 export const restCell = 64
-export function restSheet(image: CanvasImageSource) {
-  const c = surface(3 * restCell, 2 * restCell)
+export function restSheet(image: HTMLCanvasElement) {
+  const c = surface(image.width / 2, image.height / 2)
   c.filter = 'contrast(110%)'
   c.drawImage(image, 0, 0, c.canvas.width, c.canvas.height)
   return c.canvas
@@ -44,18 +44,29 @@ export function variants(model: Featured, kind: Sheet, source: HTMLImageElement)
 }
 
 export async function loadCast() {
-  const [yumi, saori, plum, blonde, seated] = await Promise.all([
+  const [yumi, saori, plum, blonde, seated, tatsuya, portrait, reclining] = await Promise.all([
     texture(new URL('./assets/yumi.png', import.meta.url)),
     texture(new URL('./assets/saori.png', import.meta.url)),
     texture(new URL('./assets/yumi-face.png', import.meta.url)),
     texture(new URL('./assets/saori-face.png', import.meta.url)),
     texture(new URL('./assets/rest.png', import.meta.url)),
+    texture(new URL('./assets/tatsuya.png', import.meta.url)),
+    texture(new URL('./assets/tatsuya-face.png', import.meta.url)),
+    texture(new URL('./assets/tatsuya-rest.png', import.meta.url)),
   ])
-  for (const model of ['Yumi', 'Saori'] as const) {
+  function register(
+    model: Featured,
+    poses: HTMLImageElement,
+    face: HTMLImageElement,
+    rest: HTMLImageElement,
+  ) {
     artwork[model] = {
-      poses: variants(model, 'poses', model === 'Yumi' ? yumi : saori),
-      face: variants(model, 'face', model === 'Yumi' ? plum : blonde),
-      rest: variants(model, 'rest', seated),
+      poses: variants(model, 'poses', poses),
+      face: variants(model, 'face', face),
+      rest: variants(model, 'rest', rest),
     }
   }
+  register('Yumi', yumi, plum, seated)
+  register('Saori', saori, blonde, seated)
+  register('Tatsuya', tatsuya, portrait, reclining)
 }

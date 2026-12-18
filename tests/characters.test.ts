@@ -9,8 +9,12 @@ test('reference models retain their own names and weapons across IDs', () => {
   assert.equal(modelFor({ id: 2, sex: 'Female', name: 'Yumi' }), 'Yumi')
   assert.equal(modelFor({ id: 1, sex: 'Female', name: 'Saori' }), 'Saori')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Koji' }), 'Traveler')
+  assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
+  assert.equal(weapons.Tatsuya, 'Two-handed greatsword')
+  for (const a of createWorld().roster.filter((a) => a.sex === 'Male'))
+    assert.equal(modelFor(a), a.name === 'Tatsuya' ? 'Tatsuya' : 'Traveler')
   assert.notEqual(weapons.Yumi, weapons.Saori)
-  for (const model of ['saori', 'yumi'])
+  for (const model of ['saori', 'yumi', 'tatsuya'])
     for (const portrait of [false, true]) {
       const file = model + (portrait ? '-face' : '') + '.png'
       const png = readFileSync(new URL('../src/view/characters/assets/' + file, import.meta.url))
