@@ -1,3 +1,4 @@
+import { castColors, type Palette } from './characters/palette.ts'
 import { drawSleep, sleepTrail } from './characters/sleep.ts'
 import { route } from '../sim/navigation.ts'
 import { areaRadius, foodProspect } from '../sim/foraging.ts'
@@ -33,6 +34,7 @@ export class MapView {
   ground!: HTMLCanvasElement
   food = berry()
   sprites = new Map<string, HTMLCanvasElement>()
+  colors = new Map<number, Palette>()
   motion = new Motion()
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   camera!: MapCamera
@@ -114,6 +116,7 @@ export class MapView {
   }
   set(w: World) {
     this.world = w
+    this.colors = castColors(w.config.seed, w.roster)
     this.motion = new Motion()
     this.sprites.clear()
     this.previous.clear()
@@ -177,13 +180,17 @@ export class MapView {
   sprite(id: number, pose: Pose = standing) {
     const model = modelFor(this.world.roster[id - 1])
     const oldFrame = pose.clip === 'walk' || pose.clip === 'run' ? [0, 1, 0, 2][pose.frame] : 0
-    const sheet =
-      model === 'Traveler' ? undefined : artwork[model]?.[pose.clip === 'rest' ? 'rest' : 'poses']
-    const key = sheet ? [model, pose.facing, pose.clip, pose.frame].join('/') : [id, oldFrame].join('/')
+    const colors = this.colors.get(id)
+    const art = model === 'Traveler' ? undefined : artwork[model]
+    const key =
+      art && colors
+        ? [model, colors.hair, colors.dress, pose.facing, pose.clip, pose.frame].join('/')
+        : [id, oldFrame].join('/')
     const cached = this.sprites.get(key)
     if (cached) return cached
     let image
-    if (model !== 'Traveler' && sheet) {
+    if (model !== 'Traveler' && art && colors) {
+      const sheet = art[pose.clip === 'rest' ? 'rest' : 'poses'](colors)
       const ctx = surface(cell.width, cell.height)
       body(ctx, sheet, model, pose)
       image = ctx.canvas

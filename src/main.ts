@@ -126,7 +126,7 @@ function inspect() {
     view.selected = undefined
     return
   }
-  drawPortrait(portrait, a, w.tick, reducedMotion.matches)
+  drawPortrait(portrait, a, w.tick, reducedMotion.matches, view.colors.get(a.id))
   const design = modelFor(a)
   $<HTMLButtonElement>('#previewModel').disabled = design === 'Traveler' || !artwork[design]
   $('aside h2').textContent = label(w, a.id)

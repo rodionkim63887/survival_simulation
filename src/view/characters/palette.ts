@@ -1,0 +1,216 @@
+import { random, type Identity } from '../../sim/model.ts'
+import { modelFor } from './motion.ts'
+import type { Featured } from './atlas.ts'
+
+// Shadow, midtone and highlight. The darkest ink is shared across all ramps.
+const hair = [
+  [0x995432, 0xf1b965, 0xffebaf], // golden blonde
+  [0x502733, 0x995036, 0xe19563], // chestnut
+  [0x242033, 0x393648, 0x757490], // raven
+  [0x645770, 0xbab6ca, 0xfff6ee], // silver
+  [0x692634, 0xc15136, 0xffaa65], // auburn
+  [0x43233e, 0x79486b, 0xc888ac], // plum
+  [0x48323a, 0x796157, 0xc5a88e], // ash brown
+  [0x753f30, 0xc18243, 0xffda85], // honey
+]
+const cloth = [
+  [0x393426, 0x83824f, 0xd5cc85], // olive
+  [0x491e30, 0x993d52, 0xe78c88], // burgundy
+  [0x23243d, 0x405484, 0x87a2cf], // navy
+  [0x643744, 0xc77784, 0xfeb7aa], // dusty rose
+  [0x20332f, 0x407556, 0x87b57c], // forest
+  [0x422f54, 0x8765a2, 0xd3abd8], // lavender
+  [0x193444, 0x348484, 0x8ad2be], // teal
+  [0x5b3425, 0xc18732, 0xffdb72], // ochre
+]
+
+export type Palette = { hair: number; dress: number }
+
+// Shuffle independently of behavior. Use the original roster so a death
+// never changes another villager's appearance.
+export function castColors(seed: number, roster: Identity[]) {
+  const draw = random(seed ^ 0x57a3e9f1)
+  const colors = new Map<number, Palette>()
+  const pool: Record<Featured, Palette[]> = { Yumi: [], Saori: [] }
+  for (const a of roster) {
+    const model = modelFor(a)
+    if (model === 'Traveler') continue
+    const bag = pool[model]
+    if (!bag.length) {
+      for (let h = 0; h < hair.length; h++)
+        for (let d = 0; d < cloth.length; d++) bag.push({ hair: h, dress: d })
+    }
+    const index = Math.floor(draw() * bag.length)
+    colors.set(a.id, bag.splice(index, 1)[0])
+  }
+  return colors
+}
+
+export type Sheet = 'poses' | 'face' | 'rest'
+
+// Saori's hair overlaps skin tones. Trace the hairline, ears and braids
+// in source-cell coordinates. Everything outside these boundaries keeps
+// its original shading unless it matches the olive fabric below.
+// prettier-ignore
+const braids = [
+  // Front, profile, back, idle, stride, sword.
+  [0,0,160,0,160,69,106,69,101,98,92,98,90,75,100,66,100,51,90,40,88,30,75,30,70,41,62,52,65,66,74,74,71,99,65,99,61,90,58,71,0,71],
+  [0,0,160,0,160,106,94,106,92,82,83,78,79,85,73,102,68,101,69,82,70,73,74,51,63,44,55,33,55,48,49,60,0,60],
+  [0,0,160,0,160,76,106,76,103,96,102,116,88,116,89,79,86,73,75,73,72,79,72,116,58,116,58,82,0,82],
+  [0,0,160,0,160,72,106,72,102,100,94,100,91,73,102,66,103,50,94,44,92,33,82,33,73,47,67,53,71,67,76,74,75,99,68,99,60,71,0,71],
+  [0,0,160,0,160,85,106,85,108,68,109,44,100,33,88,48,82,52,85,65,87,77,88,95,82,94,79,80,72,77,64,88,53,108,40,108,0,98],
+  [0,0,160,0,160,80,109,80,108,64,106,45,96,34,87,47,78,52,80,64,82,77,83,95,78,95,75,80,68,78,62,92,51,106,38,106,0,98],
+]
+// prettier-ignore
+const seatedBraids = [
+  [0,0,128,0,128,110,98,104,91,96,89,83,85,69,79,66,85,57,83,53,75,49,72,37,60,37,56,49,47,54,51,66,44,71,36,88,33,104,0,104],
+  [0,0,128,0,128,68,87,68,92,60,92,40,82,37,76,50,60,56,62,66,50,65,41,78,35,95,33,103,0,103],
+  [0,0,128,0,128,64,68,64,56,72,45,85,33,90,33,104,0,104],
+]
+// prettier-ignore
+const portraitHair = [
+  0,0,512,0,512,450,404,476,388,511,388,600,327,600,327,503,317,482,329,458,318,442,319,383,351,369,354,282,
+  336,246,306,201,289,249,271,249,290,213,290,150,225,146,223,213,244,249,223,249,
+  199,201,158,254,162,325,168,330,168,366,198,382,198,457,188,468,199,481,190,509,190,600,127,600,127,538,109,505,107,469,0,467
+]
+// Count polygon crossings along a horizontal ray through the pixel.
+function inside(x: number, y: number, points: number[]) {
+  let hit = false
+  for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
+    const ax = points[i],
+      ay = points[i + 1],
+      bx = points[j],
+      by = points[j + 1]
+    if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) hit = !hit
+  }
+  return hit
+}
+
+function saoriHair(sheet: Sheet, cell: number, x: number, y: number) {
+  if (sheet === 'face') {
+    if (y > 475 && (x < 113 || x > 397)) return false
+    if (y > 276 && y < 336 && ((x > 116 && x < 139) || (x > 377 && x < 400))) return false
+    return inside(x, y, portraitHair)
+  }
+  if (sheet === 'rest') return inside(x, y, seatedBraids[cell])
+  if (y > 116) return false
+  if (cell === 1 && x >= 84 && x <= 92 && y >= 51 && y <= 63) return false
+  if (
+    y > 52 &&
+    y < 65 &&
+    ((cell === 0 && ((x >= 57 && x < 62) || (x >= 104 && x < 109))) ||
+      (cell === 3 && ((x > 55 && x < 63) || (x > 104 && x < 111))) ||
+      (cell === 4 && x >= 68 && x <= 74) ||
+      (cell === 5 && x >= 64 && x <= 70))
+  )
+    return false
+  return inside(x, y, braids[cell])
+}
+
+// Position separates similarly colored materials. Within each region the
+// source hue excludes lace, leather, eyes, skin and the weapon.
+function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  const face = sheet === 'face',
+    rest = sheet === 'rest'
+  const cell = face ? 0 : Math.floor(x / (rest ? 128 : 160))
+  if (rest) {
+    const row = y < 128 ? 'Yumi' : 'Saori'
+    if (model !== row) return 0
+    y %= 128
+  }
+  const local = x % 160
+  if (sheet === 'poses' && cell === 5 && y >= 110 && local > Math.max(99, y - 19)) return 0
+  if (model === 'Yumi') {
+    if (b <= g + 3 || r <= g + 5) return 0
+    if (face) {
+      if (y >= 485) return -1
+      if (y > 260 && y < 340 && x > 133 && x < 328) return 0
+      return 1
+    }
+    if (rest) return y < (cell === 2 ? 68 : 73) ? 1 : -1
+    if (y < 81) {
+      if (y >= 47 && y <= 64 && cell !== 2) {
+        const [left, right] = [
+          [69, 90],
+          [62, 62],
+          [0, 0],
+          [72, 94],
+          [85, 103],
+          [82, 99],
+        ][cell]
+        if (Math.abs(local - left) <= 5 || Math.abs(local - right) <= 5) return 0
+      }
+      return 1
+    }
+    return y < 159 && !(y >= 106 && y <= 112) ? -1 : 0
+  }
+  const px = face ? x : rest ? x % 128 : local
+  if (
+    y >= (face ? 510 : rest ? 66 : 78) &&
+    g - b > 7 &&
+    r - g < Math.max(11, g * 0.17) &&
+    g - b > (r - g) * 1.4 &&
+    r < 185 &&
+    b < 144
+  ) {
+    if (!rest && !face && (y > 156 || (y > 104 && y < 114))) return 0
+    return -1
+  }
+  if (g - b < 5 || r - g < 4 || g < 24 || b > 223) return 0
+  if (!face && !rest && y >= 82 && b > 150 && g - b < 39) return 0
+  return saoriHair(sheet, cell, px, y) ? 1 : 0
+}
+
+function gradient(colors: number[]) {
+  const stops = [0x241820, ...colors]
+  const table = new Uint8ClampedArray(256 * 3)
+  for (let i = 0; i < 256; i++) {
+    const t = i / 85,
+      j = Math.min(2, Math.floor(t))
+    for (let channel = 0; channel < 3; channel++) {
+      const shift = 16 - channel * 8
+      const a = (stops[j] >> shift) & 255,
+        b = (stops[j + 1] >> shift) & 255
+      table[3 * i + channel] = a + (b - a) * (t - j)
+    }
+  }
+  return table
+}
+const hairTones = hair.map(gradient),
+  dressTones = cloth.map(gradient)
+
+// Build a mask once per source sheet. Sign selects the material and
+// magnitude stores its original shading, normalized for each source dye.
+export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray, width: number) {
+  const mask = new Int16Array(pixels.length / 4)
+  const hairMid = model === 'Yumi' ? (sheet === 'face' ? 78 : 96) : 196
+  const dressMid = model === 'Yumi' ? (sheet === 'face' ? 86 : 105) : sheet === 'face' ? 112 : 135
+  for (let p = 0; p < mask.length; p++) {
+    const i = 4 * p
+    if (pixels[i + 3] < 12) continue
+    const r = pixels[i],
+      g = pixels[i + 1],
+      b = pixels[i + 2]
+    const kind = material(model, sheet, p % width, Math.floor(p / width), r, g, b)
+    if (!kind) continue
+    const value = (r + 2 * g + b) / 4
+    if (value < 34) continue
+    const mid = kind === 1 ? hairMid : dressMid
+    const range = kind === 1 && model === 'Saori' ? 43 : 70
+    const tone = value <= mid ? (170 * (value - 30)) / (mid - 30) : 170 + (85 * (value - mid)) / range
+    mask[p] = kind * Math.min(255, Math.round(tone))
+  }
+  return mask
+}
+
+export function tint(pixels: Uint8ClampedArray, mask: Int16Array, colors: Palette) {
+  const h = hairTones[colors.hair],
+    d = dressTones[colors.dress]
+  for (let p = 0; p < mask.length; p++) {
+    const value = mask[p]
+    if (!value) continue
+    const tone = value > 0 ? h : d,
+      k = Math.abs(value) * 3
+    for (let j = 0; j < 3; j++) pixels[4 * p + j] = tone[k + j]
+  }
+}

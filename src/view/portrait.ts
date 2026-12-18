@@ -1,3 +1,4 @@
+import type { Palette } from './characters/palette.ts'
 import { drawSleep } from './characters/sleep.ts'
 import { artwork } from './characters/atlas.ts'
 import { modelFor } from './characters/motion.ts'
@@ -20,7 +21,7 @@ export function expression(a: Agent) {
 }
 
 // Draw a detailed avatar when available. Retain the small pixel bust for the other models.
-export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false) {
+export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false, colors?: Palette) {
   const { model, ink } = appearance(a.id)
   const { o, b, m, h, s, t, k, e, w } = ink
   const { box, oval, pixels } = pen(c)
@@ -42,7 +43,7 @@ export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false) {
   }
 
   const design = modelFor(a)
-  const texture = design === 'Traveler' ? undefined : artwork[design]?.face
+  const texture = design === 'Traveler' || !colors ? undefined : artwork[design]?.face(colors)
   const size = texture ? 256 : 48
   if (c.canvas.width !== size) c.canvas.width = c.canvas.height = size
   if (texture && design !== 'Traveler') return face(c, design, texture, a, mood, tick, still)

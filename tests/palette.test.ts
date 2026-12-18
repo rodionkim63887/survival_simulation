@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { castColors, dyeMask, tint } from '../src/view/characters/palette.ts'
+import { createWorld } from '../src/sim/world.ts'
+
+test('each model uses all 64 seeded combinations before repeating, independently of the simulation', () => {
+  const w = createWorld(),
+    other = createWorld()
+  const roster = ['Yumi', 'Saori'].flatMap((name, index) =>
+    Array.from({ length: 65 }, (_, i) => ({ id: index * 65 + i + 1, name, sex: 'Female' as const })),
+  )
+  const colors = castColors(w.config.seed, roster)
+  assert.deepEqual(colors, castColors(w.config.seed, roster))
+  assert.notDeepEqual(colors, castColors(w.config.seed + 1, roster))
+  for (const first of [1, 66]) {
+    const pairs = new Set(Array.from({ length: 64 }, (_, i) => JSON.stringify(colors.get(first + i))))
+    assert.equal(pairs.size, 64)
+    assert.ok(pairs.has(JSON.stringify(colors.get(first + 64))))
+  }
+  const cast = castColors(w.config.seed, w.roster)
+  for (const a of w.roster) assert.equal(cast.has(a.id), a.sex === 'Female')
+  assert.equal(w.rng(), other.rng())
+})
+
+test('warm skin at the hairline, sleeves, and sword stay clear of Saori’s dyes', () => {
+  const w = 960
+  const pixels = new Uint8ClampedArray(w * 192 * 4)
+  const at = (cell: number, x: number, y: number) => y * w + cell * 160 + x
+  const skin = [
+    at(0, 82, 47),
+    at(1, 61, 58),
+    at(1, 87, 57),
+    at(3, 86, 55),
+    at(4, 96, 59),
+    at(5, 96, 50),
+    at(1, 86, 94),
+    at(4, 76, 90),
+    at(5, 116, 132),
+  ]
+  const braid = at(2, 65, 87),
+    dress = at(2, 80, 138)
+  for (const i of [...skin, braid]) pixels.set([246, 196, 135, 255], i * 4)
+  pixels.set([142, 137, 96, 194], dress * 4)
+  const mask = dyeMask('Saori', 'poses', pixels, w)
+  assert.ok(mask[braid] > 0 && mask[dress] < 0)
+  for (const i of skin) assert.equal(mask[i], 0)
+  const original = pixels.slice()
+  tint(pixels, mask, { hair: 2, dress: 4 })
+  for (const i of skin)
+    assert.deepEqual(pixels.slice(i * 4, i * 4 + 4), original.slice(i * 4, i * 4 + 4))
+  assert.equal(pixels[dress * 4 + 3], 194)
+  const final = original.slice()
+  tint(final, mask, { hair: 3, dress: 6 })
+  tint(pixels, mask, { hair: 3, dress: 6 })
+  assert.deepEqual(pixels, final)
+})
+
+test('Yumi’s purple eyes, hair and dress have separate masks even for identical colors', () => {
+  const w = 960,
+    pixels = new Uint8ClampedArray(w * 192 * 4)
+  const eye = 55 * w + 69,
+    bangs = 49 * w + 80,
+    dress = 136 * w + 80
+  for (const i of [eye, bangs, dress]) pixels.set([131, 82, 113, 255], i * 4)
+  const mask = dyeMask('Yumi', 'poses', pixels, w)
+  assert.equal(mask[eye], 0)
+  assert.ok(mask[bangs] > 0 && mask[dress] < 0)
+})
