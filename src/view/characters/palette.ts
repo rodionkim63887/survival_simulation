@@ -1,5 +1,5 @@
 import { random, type Identity } from '../../sim/model.ts'
-import { frameWidth, frameHeight, columns } from './tatsuya.ts'
+import { frameWidth, frameHeight, columns } from './fullBody.ts'
 import { modelFor } from './motion.ts'
 import type { Featured } from './atlas.ts'
 
@@ -156,9 +156,54 @@ function tatsuyaMaterial(sheet: Sheet, x: number, y: number, r: number, g: numbe
   return 1
 }
 
+// The brown locks share their hue with the leather strap and wooden club.
+// Bound the hair to the head, accounting for the lowered gathering poses.
+// prettier-ignore
+const ryotaLocks = [
+  0,0,512,0,512,360,406,360,400,283,374,304,363,370,339,425,326,421,334,351,347,328,
+  354,281,343,256,332,183,310,175,285,176,271,259,264,208,255,262,241,291,225,273,
+  221,205,197,224,180,238,165,255,162,298,176,350,193,391,189,431,160,403,151,370,
+  147,340,141,292,116,288,113,366,0,366,
+]
+// Hairline, near ear and nape in cell coordinates. The front-facing
+// drawings have bangs on both sides, with a gap for the eyes.
+// prettier-ignore
+const ryotaHair = [
+  [58,106,78], [56,106,76], [58,109,80], [54,98,71], [56,98,76], [60,132,80],
+  [58,106,79], [69,101,89], [57,120,82], [66,142,82], [62,141,81], [60,145,83],
+  [53,96,71], [53,98,71], [57,103,79], [63,135,84], [67,132,87], [64,150,85],
+  [54,105,79], [57,108,81], [57,108,80], [83,121,101], [56,103,81], [56,101,80],
+  [83,120,102], [55,100,79], [54,106,78],
+]
+function ryotaMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  const tunic = b > g + 4 && b > r + 7 && g - r < 26
+  if (sheet === 'face') {
+    if (y > 470 && tunic) return -1
+    if (r > 225 || r < g + 10 || y > 431) return 0
+    return inside(x, y, ryotaLocks) ? 1 : 0
+  }
+  const hair = r - g > 9 && g - b > 4 && r < 215 && b < 124
+  if (sheet === 'rest') {
+    if (tunic && y > 55) return -1
+    return hair && y < 62 && (x < 69 || x > 92 || y < 40) ? 1 : 0
+  }
+  const row = y % frameHeight
+  const local = x % frameWidth
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  if (tunic && row > 69 && row < 158 && !(index >= 25 && local > 133)) return -1
+  if (!hair) return 0
+  const [brow, ear, nape] = ryotaHair[index]
+  if (row > nape) return 0
+  if ((index === 6 && local >= 157) || (index === 15 && local >= 175 - (row - 45) * 0.6)) return 0
+  if (row < brow || local < ear) return 1
+  if (index === 3 || index === 12 || index === 13) return local > 149 ? 1 : 0
+  return 0
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (model === 'Ryota') return ryotaMaterial(sheet, x, y, r, g, b)
   if (model === 'Tatsuya') return tatsuyaMaterial(sheet, x, y, r, g, b)
   const face = sheet === 'face',
     rest = sheet === 'rest'
@@ -237,6 +282,7 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
   const [hairMid, dressMid] = {
     Yumi: portrait ? [78, 86] : [96, 105],
     Saori: [196, portrait ? 112 : 135],
+    Ryota: [portrait ? 117 : 136, portrait ? 97 : 91],
     Tatsuya: [portrait ? 165 : 156, portrait ? 79 : sheet === 'rest' ? 96 : 105],
   }[model]
   for (let p = 0; p < mask.length; p++) {

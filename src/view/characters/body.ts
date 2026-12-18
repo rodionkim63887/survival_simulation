@@ -1,4 +1,4 @@
-import { frameWidth, frameHeight, tatsuya } from './tatsuya.ts'
+import { frameWidth, frameHeight, usesFullBody, drawFullBody, drawRest } from './fullBody.ts'
 import { pen, type Ctx } from '../art.ts'
 import { weapons, type Pose } from './motion.ts'
 import { restCell, type Featured } from './atlas.ts'
@@ -190,10 +190,8 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
   c.translate(cell.footX, cell.footY)
   if (facing < 0) c.scale(-1, 1)
   if (clip === 'rest') {
-    if (model === 'Tatsuya') {
-      c.imageSmoothingEnabled = false
-      c.drawImage(sheet, 0, 0, 84, 60, -84, -118 + frame * 2, 168, 120 - frame * 2)
-    } else seated(c, sheet, model, angle, frame)
+    if (usesFullBody(model)) drawRest(c, sheet, model, frame)
+    else seated(c, sheet, model, angle, frame)
     c.restore()
     return
   }
@@ -205,14 +203,14 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
   const lean = clip === 'hit' ? [-7, -3][frame] : attack ? [-3, 0, 7, 3][frame] : 0
   const bounce = walking && frame % 2 === 0 ? (clip === 'run' ? 6 : 4) : 0
   const offset = gather ? 5 + frame * 5 : guard ? 4 + frame * 2 : clip === 'idle' ? frame * 2 : -bounce
-  if (model === 'Tatsuya') {
-    tatsuya(c, sheet, pose)
+  if (usesFullBody(model)) {
+    drawFullBody(c, sheet, pose)
     c.translate(0, -187)
   } else {
     c.translate(lean, offset - 187)
     drawDress(c, sheet, model, pose, offset)
   }
-  if (model !== 'Tatsuya' && (consume || gather)) {
+  if (!usesFullBody(model) && (consume || gather)) {
     const { box, oval } = pen(c)
     c.save()
     const handX = consume ? (frame ? 6 : 24) : 32

@@ -3,12 +3,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { body, cell } from '../src/view/characters/body.ts'
+import type { Featured } from '../src/view/characters/atlas.ts'
 import type { Pose } from '../src/view/characters/motion.ts'
 
 const directions = [0, 1, 2, 3, 4, -3, -2, -1] as const
 
 // Track vertical canvas transforms so the joins are tested in screen space.
-function slices(model: 'Yumi' | 'Saori' | 'Tatsuya', pose: Pose) {
+function slices(model: Featured, pose: Pose) {
   let y = 0,
     scale = 1
   const stack: [number, number][] = []
@@ -83,44 +84,49 @@ test('boots meet the moving hem on every walk and run frame', () => {
         }
 })
 
-test('Tatsuya uses one reclining cell and keeps both breathing frames grounded', () => {
-  const png = readFileSync(new URL('../src/view/characters/assets/tatsuya-rest.png', import.meta.url))
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [168, 120])
-  for (const facing of directions) {
-    const poses = [0, 1].map((frame) => {
-      const parts = slices('Tatsuya', { clip: 'rest', facing, frame })
-      assert.equal(parts.length, 1)
-      const [p] = parts
-      assert.deepEqual([p.x, p.top, p.bottom], [0, 0, 60])
-      return p
-    })
-    assert.equal(poses[0].end, poses[1].end)
-    assert.notEqual(poses[0].start, poses[1].start)
-  }
-})
-
-test('Tatsuya uses intact sprite cells and a three-pose one-handed attack in every direction', () => {
-  for (const facing of directions) {
-    const frames = (clip: Pose['clip'], count = 2) =>
-      Array.from({ length: count }, (_, frame) => {
-        const parts = slices('Tatsuya', { clip, facing, frame })
+for (const model of ['Tatsuya', 'Ryota'] as const) {
+  test(model + ' uses one resting cell and keeps both breathing frames grounded', () => {
+    const [width, height] = model === 'Ryota' ? [144, 144] : [168, 120]
+    const png = readFileSync(
+      new URL('../src/view/characters/assets/' + model.toLowerCase() + '-rest.png', import.meta.url),
+    )
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height])
+    for (const facing of directions) {
+      const poses = [0, 1].map((frame) => {
+        const parts = slices(model, { clip: 'rest', facing, frame })
         assert.equal(parts.length, 1)
         const [p] = parts
-        assert.equal(p.x % cell.width, 0)
-        assert.equal(p.top % cell.height, 0)
-        assert.equal(p.bottom - p.top, cell.height)
-        const index = (p.top / cell.height) * 9 + p.x / cell.width
-        assert.ok(index >= 0 && index < 27)
-        return index
+        assert.deepEqual([p.x, p.top, p.bottom], [0, 0, height / 2])
+        return p
       })
-    const guard = Math.abs(facing) >= 3 ? 15 : 6
-    assert.deepEqual(frames('attack', 4), [guard, guard, guard + 1, guard + 2])
-    assert.deepEqual(frames('guard'), [guard, guard])
-    for (const clip of ['walk', 'run'] as const) assert.ok(new Set(frames(clip, 4)).size > 1)
-    assert.equal(frames('gather')[1], frames('eat')[0])
-    assert.equal(frames('fill')[1], frames('drink')[0])
-  }
-})
+      assert.equal(poses[0].end, poses[1].end)
+      assert.notEqual(poses[0].start, poses[1].start)
+    }
+  })
+
+  test(model + ' uses intact sprite cells and a three-pose one-handed attack in every direction', () => {
+    for (const facing of directions) {
+      const frames = (clip: Pose['clip'], count = 2) =>
+        Array.from({ length: count }, (_, frame) => {
+          const parts = slices(model, { clip, facing, frame })
+          assert.equal(parts.length, 1)
+          const [p] = parts
+          assert.equal(p.x % cell.width, 0)
+          assert.equal(p.top % cell.height, 0)
+          assert.equal(p.bottom - p.top, cell.height)
+          const index = (p.top / cell.height) * 9 + p.x / cell.width
+          assert.ok(index >= 0 && index < 27)
+          return index
+        })
+      const guard = Math.abs(facing) >= 3 ? 15 : 6
+      assert.deepEqual(frames('attack', 4), [guard, guard, guard + 1, guard + 2])
+      assert.deepEqual(frames('guard'), [guard, guard])
+      for (const clip of ['walk', 'run'] as const) assert.ok(new Set(frames(clip, 4)).size > 1)
+      assert.equal(frames('gather')[1], frames('eat')[0])
+      assert.equal(frames('fill')[1], frames('drink')[0])
+    }
+  })
+}
 
 test('two narrow sleep letters animate in place and loop on either side of the character', () => {
   function frame(time: number, side: number) {

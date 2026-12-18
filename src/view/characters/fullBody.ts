@@ -1,8 +1,26 @@
 import type { Ctx } from '../art.ts'
-import type { Pose } from './motion.ts'
+import type { Model, Pose } from './motion.ts'
+
+// Each model with full-body drawings has its own single resting pose.
+const restingSizes = { Tatsuya: [168, 120], Ryota: [144, 144] } as const
+export function usesFullBody(model: Model): model is keyof typeof restingSizes {
+  return model in restingSizes
+}
+
+export function drawRest(
+  c: Ctx,
+  sheet: CanvasImageSource,
+  model: keyof typeof restingSizes,
+  frame: number,
+) {
+  const [width, height] = restingSizes[model]
+  const breathing = height - 2 * frame
+  c.imageSmoothingEnabled = false
+  c.drawImage(sheet, 0, 0, width / 2, height / 2, -width / 2, 2 - breathing, width, breathing)
+}
 
 // Three rows of nine whole drawings, registered at the soles. The back
-// views have their own sword poses so the blade passes behind the body.
+// views have their own combat poses so the weapon passes behind the body.
 export const frameWidth = 240
 export const frameHeight = 208
 export const columns = 9
@@ -42,7 +60,7 @@ export function poseOrigin(pose: Pose) {
   return { x: (index % columns) * frameWidth, y: Math.floor(index / columns) * frameHeight }
 }
 
-export function tatsuya(c: Ctx, sheet: CanvasImageSource, pose: Pose) {
+export function drawFullBody(c: Ctx, sheet: CanvasImageSource, pose: Pose) {
   const { clip, facing, frame } = pose
   const { x, y } = poseOrigin(pose)
   const moving = clip === 'walk' || clip === 'run'
