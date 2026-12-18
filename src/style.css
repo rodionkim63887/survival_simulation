@@ -393,6 +393,35 @@ input[type='checkbox'] {
   background: #6be9b21e;
   color: var(--mint);
 }
+#ruler {
+  position: absolute;
+  left: 22px;
+  bottom: 24px;
+  pointer-events: none;
+  color: #fff;
+  background: #16212ed9;
+  border-radius: 8px;
+  padding: 5px 10px 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+#ruler::after {
+  content: '';
+  display: block;
+  width: var(--distance);
+  height: 4px;
+  border: 2px solid;
+  border-top: 0;
+  box-sizing: border-box;
+  margin: 1px auto 0;
+}
+@media (max-width: 740px) {
+  #ruler {
+    left: 12px;
+    bottom: 88px;
+  }
+}
 .zoom {
   right: 22px;
   bottom: 24px;

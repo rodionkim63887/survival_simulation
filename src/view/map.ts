@@ -3,6 +3,7 @@ import { areaRadius, foodProspect } from '../sim/foraging.ts'
 import { type Agent, type World, type Point, clamp, dist, tag, pos } from '../sim/model.ts'
 import { river, riverBank } from '../sim/world.ts'
 import { character, berry } from './art.ts'
+import { mapRuler, objectScale } from './scale.ts'
 import { terrain } from './terrain.ts'
 
 export const overlays = {
@@ -21,7 +22,8 @@ export function aggressionColor(aggression: number) {
   return `hsl(${hue} 100% 73%)`
 }
 export class MapView {
-  canvas = document.querySelector('canvas')!
+  canvas = document.querySelector<HTMLCanvasElement>('main > canvas')!
+  ruler = document.querySelector<HTMLElement>('#ruler')!
   ctx = this.canvas.getContext('2d')!
   ground!: HTMLCanvasElement
   food = berry()
@@ -127,13 +129,20 @@ export class MapView {
     this.x = this.y = 0
     this.zoom = 1
     this.follow = false
-    this.limit()
+    this.updateScale()
     this.draw()
   }
   limit() {
     this.x = clamp(this.x, this.w * (1 - this.zoom), 0)
     this.y = clamp(this.y, this.h * (1 - this.zoom), 0)
-    this.scale = clamp(Math.min(this.w / 1290, this.h / 680), 0.66, 1.4) * this.zoom ** 0.72
+  }
+  updateScale() {
+    if (!this.world || !this.w) return
+    this.scale =
+      clamp(Math.min(this.w / 1290, this.h / 680), 0.66, 1.4) * this.zoom * objectScale(this.world.width)
+    const { units, length } = mapRuler(this.world.width, this.w, this.zoom)
+    this.ruler.style.setProperty('--distance', length + 'px')
+    this.ruler.textContent = units + ' units'
     document.querySelector('#zoom')!.textContent = Math.round(this.zoom * 100) + '%'
   }
   magnify(factor: number, p = { x: this.w / 2, y: this.h / 2 }) {
@@ -141,6 +150,7 @@ export class MapView {
     this.x = p.x + ((this.x - p.x) * z) / this.zoom
     this.y = p.y + ((this.y - p.y) * z) / this.zoom
     this.zoom = z
+    this.updateScale()
     this.limit()
     this.draw()
   }

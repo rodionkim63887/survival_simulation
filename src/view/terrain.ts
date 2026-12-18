@@ -1,12 +1,15 @@
 import { type World, random, dist } from '../sim/model.ts'
 import { river, riverWidth, forestEdge, bridges } from '../sim/world.ts'
+import { objectScale } from './scale.ts'
 import { surface, pen, cabin, tree } from './art.ts'
 
 export const mapWidth = 900,
   mapHeight = 504
 export function terrain(w: World, aspect = 1) {
-  const syArt = Math.min(1.3, Math.max(0.36, aspect)) ** 0.74,
-    sxArt = syArt ** -0.42
+  const sizeFactor = objectScale(w.width),
+    stretch = Math.min(1.3, Math.max(0.36, aspect)) ** 0.74,
+    syArt = sizeFactor * stretch,
+    sxArt = sizeFactor * stretch ** -0.42
   const W = mapWidth,
     H = mapHeight,
     scale = W / w.width,
@@ -174,7 +177,7 @@ export function terrain(w: World, aspect = 1) {
   }
   const trees = Array.from({ length: 20 }, (_, i) => tree(i, i >= 8 && i < 16, i >= 16))
   const objects: { x: number; y: number; image: HTMLCanvasElement; size: number }[] = []
-  for (let i = 0; i < 1350; i++) {
+  for (let i = 0; i < 1350 / sizeFactor ** 2; i++) {
     const x = r() * W,
       y = r() * (H + 35)
     const dense = x < forestEdge(y / H) * W - 26 || x > W * 0.944 || y < 19 || y > H + 7
@@ -182,7 +185,7 @@ export function terrain(w: World, aspect = 1) {
     if (
       bridges.some(
         (v) =>
-          Math.abs(x - mid(v * H)) < bank(v * H) + 32 &&
+          Math.abs(x - mid(v * H)) < bank(v * H) + 32 * sizeFactor &&
           y > v * H - 14 &&
           y < v * H + 14 + (bush ? 15 : 60) * syArt,
       )
@@ -190,14 +193,17 @@ export function terrain(w: World, aspect = 1) {
       continue
     if (
       (!dense && r() > 0.105) ||
-      land(x, y) < 17 ||
-      path(x, y) < (bush ? 13 : 20) ||
-      Math.hypot(x - sx, y - sy) < w.radius * scale + 12
+      land(x, y) < 17 * sizeFactor ||
+      path(x, y) < 6 + (bush ? 7 : 14) * sizeFactor ||
+      Math.hypot(x - sx, y - sy) < w.radius * scale + 12 * sizeFactor
     )
       continue
-    if (!bush && w.plants.some((p) => Math.hypot(x - scale * p.x, y - 20 * syArt - scale * p.y) < 18))
+    if (
+      !bush &&
+      w.plants.some((p) => Math.hypot(x - scale * p.x, y - 20 * syArt - scale * p.y) < 18 * sizeFactor)
+    )
       continue
-    if (objects.some((p) => dist(p, { x, y }) < (bush ? 13 : dense ? 20 : 39))) continue
+    if (objects.some((p) => dist(p, { x, y }) < (bush ? 13 : dense ? 20 : 39) * sizeFactor)) continue
     const image = trees[Math.floor(bush ? 16 + r() * 4 : r() * 16)]
     objects.push({ x, y, image, size: 0.72 + r() * 0.54 })
   }
@@ -226,9 +232,12 @@ export function terrain(w: World, aspect = 1) {
       Math.round(51 * syArt),
     )
   }
+  ctx.save()
+  ctx.translate(sx, sy)
+  ctx.scale(sxArt, syArt)
   pixels(
-    Math.round(sx - 10),
-    Math.round(sy - 6),
+    -10,
+    -6,
     [
       '.........y.........',
       '........yo.........',
@@ -244,5 +253,6 @@ export function terrain(w: World, aspect = 1) {
     ],
     { d: '#6d4226', b: '#a66429', o: '#ff8c20', y: '#ffdf36', w: '#fff7bf', r: '#ed4b20' },
   )
+  ctx.restore()
   return ctx.canvas
 }

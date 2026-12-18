@@ -139,7 +139,7 @@ view.onPick = select
 click('aside .close', () => select())
 click('#follow', () => {
   view.follow = !view.follow
-  if (view.follow && view.zoom < 2) view.zoom = 2
+  if (view.follow && view.zoom < 2) view.magnify(2 / view.zoom)
   view.draw()
   inspect()
 })
