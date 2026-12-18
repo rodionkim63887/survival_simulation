@@ -84,7 +84,17 @@ export function face(
     }
   }
   const [x, y] = features.mouth
-  if (smile || rest || tired || fight || fear || mood === 'Eating') {
+  if (model === 'Saori' && mood === 'Alert') {
+    // Replace the source smile with a subtle curve that tapers at the corners.
+    c.fillStyle = skin
+    c.fillRect(x - 23, y - 7, 50, 15)
+    c.fillStyle = '#b76f64'
+    c.beginPath()
+    c.moveTo(x - 22, y - 2)
+    c.quadraticCurveTo(x + 2, y + 2, x + 26, y - 2)
+    c.quadraticCurveTo(x + 2, y + 9, x - 22, y - 2)
+    c.fill()
+  } else if (smile || rest || tired || fight || fear || mood === 'Eating') {
     c.fillStyle = skin
     if (narrowEyes || ryota) c.fillRect(x - 36, y - 7, 72, 20)
     else c.fillRect(x - 28, y - 10, 56, 25)
