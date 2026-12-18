@@ -24,13 +24,35 @@ test('each model uses all 64 seeded combinations before repeating, independently
   const cast = castColors(w.config.seed, w.roster)
   const originals = castColors(
     w.config.seed,
-    w.roster.filter((a) => a.name !== 'Tatsuya'),
+    w.roster.filter((a) => a.sex === 'Female'),
   )
+  const maleColors = new Set<string>()
   for (const a of w.roster) {
-    assert.equal(cast.has(a.id), a.sex === 'Female' || a.name === 'Tatsuya')
-    if (a.name !== 'Tatsuya') assert.deepEqual(cast.get(a.id), originals.get(a.id))
+    assert.ok(cast.has(a.id))
+    if (a.sex === 'Female') assert.deepEqual(cast.get(a.id), originals.get(a.id))
+    else maleColors.add(JSON.stringify(cast.get(a.id)))
   }
+  assert.equal(maleColors.size, w.roster.length - originals.size)
   assert.equal(w.rng(), other.rng())
+})
+
+test('namesakes have no special palette and can change both colors with the seed', () => {
+  const roster = [
+    { id: 1, sex: 'Female', name: 'Yumi' },
+    { id: 2, sex: 'Female', name: 'Saori' },
+    { id: 3, sex: 'Male', name: 'Koji' },
+    { id: 4, sex: 'Male', name: 'Tatsuya' },
+  ] as const
+  const renamed = roster.map((a, i) => ({ ...a, name: ['Mai', 'Nao', 'Koji', 'Eiji'][i] }))
+  const casts = Array.from({ length: 12 }, (_, seed) => {
+    const cast = castColors(seed, [...roster])
+    assert.deepEqual(cast, castColors(seed, renamed))
+    return cast
+  })
+  for (const { id } of roster) {
+    assert.ok(new Set(casts.map((cast) => cast.get(id)!.hair)).size > 1)
+    assert.ok(new Set(casts.map((cast) => cast.get(id)!.dress)).size > 1)
+  }
 })
 
 test('warm skin at the hairline, sleeves, and sword stay clear of Saori’s dyes', () => {

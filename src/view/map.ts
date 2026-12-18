@@ -195,7 +195,7 @@ export class MapView {
     if (cached) return cached
     let image
     if (model !== 'Traveler' && art && colors) {
-      const sheet = art[pose.clip === 'rest' ? 'rest' : 'poses'](colors)
+      const sheet = pose.clip === 'rest' ? art.rest(colors) : art.poses(colors, pose)
       const ctx = surface(cell.width, cell.height)
       body(ctx, sheet, model, pose)
       image = ctx.canvas

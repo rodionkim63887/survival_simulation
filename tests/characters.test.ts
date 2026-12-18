@@ -8,11 +8,9 @@ import { pos, record } from '../src/sim/model.ts'
 test('reference models retain their own names and weapons across IDs', () => {
   assert.equal(modelFor({ id: 2, sex: 'Female', name: 'Yumi' }), 'Yumi')
   assert.equal(modelFor({ id: 1, sex: 'Female', name: 'Saori' }), 'Saori')
-  assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Koji' }), 'Traveler')
+  assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Koji' }), 'Tatsuya')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
   assert.equal(weapons.Tatsuya, 'Heavy broadsword')
-  for (const a of createWorld().roster.filter((a) => a.sex === 'Male'))
-    assert.equal(modelFor(a), a.name === 'Tatsuya' ? 'Tatsuya' : 'Traveler')
   assert.notEqual(weapons.Yumi, weapons.Saori)
   for (const model of ['saori', 'yumi', 'tatsuya'])
     for (const portrait of [false, true]) {
@@ -23,6 +21,14 @@ test('reference models retain their own names and weapons across IDs', () => {
         portrait ? [512, 600] : model === 'tatsuya' ? [2160, 624] : [960, 192],
       )
     }
+})
+test('villagers share the models for their sex even without a namesake in the roster', () => {
+  const { roster } = createWorld()
+  const men = roster.filter((a) => a.sex === 'Male' && a.name !== 'Tatsuya')
+  assert.ok(men.length > 1)
+  for (const a of men) assert.equal(modelFor(a), 'Tatsuya')
+  for (const a of roster.filter((a) => a.sex === 'Female' && !['Saori', 'Yumi'].includes(a.name)))
+    assert.equal(modelFor(a), a.id % 2 ? 'Yumi' : 'Saori')
 })
 test('actual travel, including detours, controls all eight facings and stationary agents keep their last heading', () => {
   const vectors = [

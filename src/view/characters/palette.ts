@@ -30,20 +30,18 @@ export type Palette = { hair: number; dress: number }
 // Shuffle independently of behavior. Use the original roster so a death
 // never changes another villager's appearance.
 export function castColors(seed: number, roster: Identity[]) {
-  const draw = random(seed ^ 0x57a3e9f1)
-  // Separate stream keeps existing villagers' colors stable.
-  const drawTatsuya = random(seed ^ 0x74a750c9)
+  const draw = { Female: random(seed ^ 0x57a3e9f1), Male: random(seed ^ 0x74a750c9) }
   const colors = new Map<number, Palette>()
-  const pool: Record<Featured, Palette[]> = { Yumi: [], Saori: [], Tatsuya: [] }
+  const pool: Partial<Record<Featured, Palette[]>> = {}
   for (const a of roster) {
     const model = modelFor(a)
     if (model === 'Traveler') continue
-    const bag = pool[model]
+    const bag = (pool[model] ??= [])
     if (!bag.length) {
       for (let h = 0; h < hair.length; h++)
         for (let d = 0; d < cloth.length; d++) bag.push({ hair: h, dress: d })
     }
-    const index = Math.floor((model === 'Tatsuya' ? drawTatsuya() : draw()) * bag.length)
+    const index = Math.floor(draw[a.sex]() * bag.length)
     colors.set(a.id, bag.splice(index, 1)[0])
   }
   return colors
@@ -259,10 +257,16 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
   return mask
 }
 
-export function tint(pixels: Uint8ClampedArray, mask: Int16Array, colors: Palette) {
+export function tint(
+  pixels: Uint8ClampedArray,
+  mask: Int16Array,
+  colors: Palette,
+  start = 0,
+  end = mask.length,
+) {
   const h = hairTones[colors.hair],
     d = dressTones[colors.dress]
-  for (let p = 0; p < mask.length; p++) {
+  for (let p = start; p < end; p++) {
     const value = mask[p]
     if (!value) continue
     const tone = value > 0 ? h : d,

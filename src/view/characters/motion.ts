@@ -1,19 +1,24 @@
 import type { Agent, Identity, Point } from '../../sim/model.ts'
 
-export type Model = 'Yumi' | 'Saori' | 'Tatsuya' | 'Traveler'
+// Add each new design to its pool once. Namesakes get first choice, and
+// everyone else cycles through the same pool by stable roster ID.
+const modelsBySex = {
+  Female: ['Yumi', 'Saori'],
+  Male: ['Tatsuya'],
+} as const satisfies Record<Identity['sex'], readonly string[]>
+
+export type Model = (typeof modelsBySex)[Identity['sex']][number] | 'Traveler'
 export const weapons = {
   Yumi: 'Rapier',
   Saori: 'Broadsword',
   Tatsuya: 'Heavy broadsword',
   Traveler: 'Unarmed',
-} as const
+} as const satisfies Record<Model, string>
 
-// Named characters always get their own design. Other villagers reuse costumes
-// without consuming simulation randomness or changing their identity.
 export function modelFor(a: Identity): Model {
-  if (a.sex === 'Male') return a.name === 'Tatsuya' ? 'Tatsuya' : 'Traveler'
-  if (a.name === 'Yumi' || a.name === 'Saori') return a.name
-  return a.id % 2 ? 'Yumi' : 'Saori'
+  const models: readonly Model[] = modelsBySex[a.sex]
+  if (!models.length) return 'Traveler'
+  return models.find((name) => name === a.name) ?? models[(a.id - 1) % models.length]
 }
 
 // Positive angles turn from screen-down towards screen-right.

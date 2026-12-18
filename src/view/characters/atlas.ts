@@ -1,8 +1,11 @@
 import { dyeMask, tint, type Palette, type Sheet } from './palette.ts'
 import { surface } from '../art.ts'
-import type { Model } from './motion.ts'
+import type { Model, Pose } from './motion.ts'
+import { frameWidth, frameHeight, poseOrigin } from './tatsuya.ts'
 export type Featured = Exclude<Model, 'Traveler'>
-type Art = Record<Sheet, (colors: Palette) => CanvasImageSource>
+type Art = Record<'face' | 'rest', (colors: Palette) => CanvasImageSource> & {
+  poses: (colors: Palette, pose: Pose) => CanvasImageSource
+}
 export const artwork: Partial<Record<Featured, Art>> = {}
 
 async function texture(url: URL) {
@@ -31,7 +34,19 @@ export function variants(model: Featured, kind: Sheet, source: HTMLImageElement)
   const image = c.getImageData(0, 0, width, height)
   const mask = dyeMask(model, kind, image.data, width)
   const cache = new WeakMap<Palette, HTMLCanvasElement>()
-  return (colors: Palette) => {
+  return (colors: Palette, pose?: Pose) => {
+    // A full 27-pose sheet costs over 5 MiB per palette. Only prepare
+    // the requested cell on the shared canvas. MapView immediately copies
+    // it into its bounded sprite cache before rendering the next villager.
+    if (model === 'Tatsuya' && kind === 'poses' && pose) {
+      const { x, y } = poseOrigin(pose)
+      for (let row = y; row < y + frameHeight; row++) {
+        const start = row * width + x
+        tint(image.data, mask, colors, start, start + frameWidth)
+      }
+      c.putImageData(image, 0, 0, x, y, frameWidth, frameHeight)
+      return c.canvas
+    }
     const existing = cache.get(colors)
     if (existing) return existing
     tint(image.data, mask, colors)

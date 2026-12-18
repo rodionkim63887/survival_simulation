@@ -37,9 +37,14 @@ function drawing({ clip, facing, frame }: Pose) {
   }
 }
 
+export function poseOrigin(pose: Pose) {
+  const index = drawing(pose)
+  return { x: (index % columns) * frameWidth, y: Math.floor(index / columns) * frameHeight }
+}
+
 export function tatsuya(c: Ctx, sheet: CanvasImageSource, pose: Pose) {
   const { clip, facing, frame } = pose
-  const index = drawing(pose)
+  const { x, y } = poseOrigin(pose)
   const moving = clip === 'walk' || clip === 'run'
   const recoil = clip === 'hit' ? [-7, -3][frame] : 0
   const windup = clip === 'attack' && frame === 1 ? -4 : 0
@@ -49,8 +54,8 @@ export function tatsuya(c: Ctx, sheet: CanvasImageSource, pose: Pose) {
   if (moving && facing === 4 && frame === 3) c.scale(-1, 1)
   c.drawImage(
     sheet,
-    (index % columns) * frameWidth,
-    Math.floor(index / columns) * frameHeight,
+    x,
+    y,
     frameWidth,
     frameHeight,
     -frameWidth / 2 + recoil + windup,
