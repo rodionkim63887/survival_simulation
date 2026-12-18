@@ -41,7 +41,7 @@ import { initialize, step } from './sim/engine.ts'
 import { sample, groups } from './sim/stats.ts'
 import { preview } from './view/characters/preview.ts'
 import { modelFor } from './view/characters/motion.ts'
-import { loadCast, artwork } from './view/characters/atlas.ts'
+import { loadCast, artFor } from './view/characters/atlas.ts'
 import { drawPortrait } from './view/portrait.ts'
 import { MapView, overlays } from './view/map.ts'
 import { clock, detail, charts, eventRows, settings } from './view/details.ts'
@@ -126,9 +126,9 @@ function inspect() {
     view.selected = undefined
     return
   }
-  drawPortrait(portrait, a, w.tick, reducedMotion.matches, view.colors.get(a.id))
-  const design = modelFor(a)
-  $<HTMLButtonElement>('#previewModel').disabled = design === 'Traveler' || !artwork[design]
+  const braids = view.braids.get(a.id)
+  drawPortrait(portrait, a, w.tick, reducedMotion.matches, view.colors.get(a.id), braids)
+  $<HTMLButtonElement>('#previewModel').disabled = !artFor(modelFor(a), braids)
   $('aside h2').textContent = label(w, a.id)
   $('aside small').textContent = a.sex + ' · ' + a.plan.action
   $('#follow').classList.toggle('active', view.follow)
@@ -365,7 +365,18 @@ function open(name: 'Settings' | 'Statistics' | 'Event log' | 'Character' | Rost
   if (name === 'Character') {
     const a = w.agents.find((p) => p.id === view.selected)!
     $('dialog h2').textContent = label(w, a.id)
-    stopPreview = preview(content, a, (pose) => view.sprite(a.id, pose), reducedMotion.matches)
+    stopPreview = preview(
+      content,
+      a,
+      (pose) => view.sprite(a.id, pose),
+      reducedMotion.matches,
+      view.braids.get(a.id),
+      (style) => {
+        view.braids.set(a.id, style)
+        inspect()
+        view.draw()
+      },
+    )
   } else if (name === 'Living' || name === 'Dead') {
     showRoster(name, content)
   } else if (name === 'Statistics') {

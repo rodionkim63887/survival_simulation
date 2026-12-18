@@ -1120,6 +1120,7 @@ dialog[data-character] #content {
   image-rendering: pixelated;
 }
 .stage .turn,
+.stage .hairstyle,
 .stage .playback {
   display: flex;
   align-items: center;
@@ -1128,6 +1129,10 @@ dialog[data-character] #content {
 }
 .stage .turn {
   margin: 12px auto;
+}
+.stage .hairstyle {
+  margin-top: 12px;
+  font-size: 14px;
 }
 .stage .turn strong {
   width: 112px;

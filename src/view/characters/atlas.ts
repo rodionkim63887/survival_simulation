@@ -1,12 +1,21 @@
 import { dyeMask, tint, type Palette, type Sheet } from './palette.ts'
+import { pixelBraids } from './braidPixels.ts'
+import { braidPoses, backBraids, type BraidArt } from './braids.ts'
 import { surface } from '../art.ts'
-import type { Model, Pose } from './motion.ts'
+import type { Braids, Model, Pose } from './motion.ts'
 import { frameWidth, frameHeight, cellOrigin, poseCells } from './fullBody.ts'
 export type Featured = Exclude<Model, 'Traveler'>
 type Art = Record<'face' | 'rest', (colors: Palette) => CanvasImageSource> & {
   poses: (colors: Palette, pose: Pose) => CanvasImageSource
 }
-export const artwork: Partial<Record<Featured, Art>> = {}
+const artwork: Partial<Record<Featured, Art>> = {}
+let wayfarer: Art | undefined
+
+export function artFor(model: Model, braids?: Braids) {
+  if (model === 'Traveler') return
+  if (model === 'Saori' && braids === 'back') return wayfarer
+  return artwork[model]
+}
 
 async function texture(url: URL) {
   const image = new Image()
@@ -27,12 +36,30 @@ export function restSheet(image: HTMLCanvasElement) {
 
 // Cache only colors actually used. Old palettes and their canvas textures
 // can be collected when the map restarts with another seed.
-export function variants(model: Featured, kind: Sheet, source: HTMLImageElement) {
-  const { width, height } = source
-  const c = surface(width, height)
-  c.drawImage(source, 0, 0)
+export function variants(model: Featured, kind: Sheet, source: HTMLImageElement, braids?: BraidArt) {
+  const style = braids && (braids.outfit ? 'back' : 'forward')
+  // Align the full Wayfarer portrait with Saori's eye and mouth landmarks.
+  const portrait = style === 'back' && kind === 'face'
+  const c = portrait ? surface(512, 600) : surface(source.width, source.height)
+  const { width, height } = c.canvas
+  if (portrait) c.drawImage(source, 2, 8, width, height)
+  else c.drawImage(source, 0, 0)
+  if (braids && kind !== 'face') braidPoses(c, kind, braids)
   const image = c.getImageData(0, 0, width, height)
-  const mask = dyeMask(model, kind, image.data, width)
+  if (portrait) {
+    // Let the portrait backdrop show through the two loops at the temples.
+    for (const left of [68, 422])
+      for (let y = 216; y < 268; y++)
+        for (let x = left; x < left + 21; x++) {
+          const i = (y * width + x) * 4
+          if (image.data[i + 2] > 170) image.data[i + 3] = 0
+        }
+  }
+  const mask = dyeMask(model, kind, image.data, width, style)
+  if (style && kind !== 'face') {
+    if (braids?.outfit) backBraids(c, kind, image, mask, braids.outfit)
+    pixelBraids(image, mask, kind, style)
+  }
   const cache = new WeakMap<Palette, HTMLCanvasElement>()
   return (colors: Palette, pose?: Pose) => {
     // A full 27-pose sheet costs over 5 MiB per palette. Only prepare
@@ -85,6 +112,12 @@ export async function loadCast() {
     akane,
     akaneFace,
     akaneRest,
+    front,
+    back,
+    wayfarerFace,
+    forwardFront,
+    forwardSide,
+    forwardRear,
   ] = await Promise.all([
     texture(new URL('./assets/yumi.png', import.meta.url)),
     texture(new URL('./assets/saori.png', import.meta.url)),
@@ -109,25 +142,34 @@ export async function loadCast() {
     texture(new URL('./assets/akane.png', import.meta.url)),
     texture(new URL('./assets/akane-face.png', import.meta.url)),
     texture(new URL('./assets/akane-rest.png', import.meta.url)),
+    texture(new URL('./assets/wayfarer.png', import.meta.url)),
+    texture(new URL('./assets/wayfarer-back.png', import.meta.url)),
+    texture(new URL('./assets/saori-back-face.png', import.meta.url)),
+    texture(new URL('./assets/saori-forward-front.png', import.meta.url)),
+    texture(new URL('./assets/saori-forward-side.png', import.meta.url)),
+    texture(new URL('./assets/saori-forward-rear.png', import.meta.url)),
   ])
-  function register(
+  function sheets(
     model: Featured,
     poses: HTMLImageElement,
     face: HTMLImageElement,
     rest: HTMLImageElement,
-  ) {
-    artwork[model] = {
-      poses: variants(model, 'poses', poses),
-      face: variants(model, 'face', face),
-      rest: variants(model, 'rest', rest),
+    braids?: BraidArt,
+  ): Art {
+    return {
+      poses: variants(model, 'poses', poses, braids),
+      face: variants(model, 'face', face, braids),
+      rest: variants(model, 'rest', rest, braids),
     }
   }
-  register('Yumi', yumi, plum, seated)
-  register('Saori', saori, blonde, seated)
-  register('Tatsuya', tatsuya, portrait, reclining)
-  register('Ryota', ryota, ryotaFace, ryotaRest)
-  register('Daisuke', daisuke, daisukeFace, daisukeRest)
-  register('Maki', maki, makiFace, makiRest)
-  register('Kazuki', kazuki, kazukiFace, kazukiRest)
-  register('Akane', akane, akaneFace, akaneRest)
+  artwork.Yumi = sheets('Yumi', yumi, plum, seated)
+  const braids = { front: forwardFront, side: forwardSide, rear: forwardRear }
+  artwork.Saori = sheets('Saori', saori, blonde, seated, braids)
+  wayfarer = sheets('Saori', saori, wayfarerFace, seated, { ...braids, outfit: { front, back } })
+  artwork.Tatsuya = sheets('Tatsuya', tatsuya, portrait, reclining)
+  artwork.Ryota = sheets('Ryota', ryota, ryotaFace, ryotaRest)
+  artwork.Daisuke = sheets('Daisuke', daisuke, daisukeFace, daisukeRest)
+  artwork.Maki = sheets('Maki', maki, makiFace, makiRest)
+  artwork.Kazuki = sheets('Kazuki', kazuki, kazukiFace, kazukiRest)
+  artwork.Akane = sheets('Akane', akane, akaneFace, akaneRest)
 }

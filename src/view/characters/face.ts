@@ -2,6 +2,7 @@ import { drawSleep } from './sleep.ts'
 import type { Ctx } from '../art.ts'
 import type { Agent } from '../../sim/model.ts'
 import type { Featured } from './atlas.ts'
+import type { Braids } from './motion.ts'
 import type { expression } from '../portrait.ts'
 
 // The supplied avatar cells use different facial landmarks. Keep hair, pins,
@@ -25,6 +26,7 @@ export function face(
   mood: ReturnType<typeof expression>,
   tick: number,
   still: boolean,
+  braids?: Braids,
 ) {
   const features = landmarks[model]
   const ryota = model === 'Ryota',
@@ -45,7 +47,9 @@ export function face(
   c.fillRect(0, 0, 256, 256)
   c.save()
   c.translate(128 + (fear ? beat(1) * 2 : 0), 4 + beat(a.moving ? 2 : 8) * 2 + (tired ? 4 : 0))
-  c.scale(0.455, 0.455)
+  // Leave the star clasp in frame even at the bottom of the idle motion.
+  const scale = braids === 'back' ? 0.432 : 0.455
+  c.scale(scale, scale)
   c.translate(-features.center, 0)
   c.drawImage(texture, 0, 0)
   const ink = '#361e2e',

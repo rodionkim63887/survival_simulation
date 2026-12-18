@@ -35,6 +35,8 @@ function seated(c: Ctx, sheet: CanvasImageSource, model: 'Yumi' | 'Saori', { fac
 export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Pose) {
   const { facing, clip, frame } = pose
   c.save()
+  // Keep the braid sprites on sharp pixels during breathing and recoil.
+  if (model === 'Saori') c.imageSmoothingEnabled = false
   c.translate(cell.footX, cell.footY)
   if (facing < 0 && !(model === 'Daisuke' && clip === 'rest')) c.scale(-1, 1)
   if (clip === 'rest') {

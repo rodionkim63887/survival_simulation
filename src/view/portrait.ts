@@ -1,7 +1,7 @@
 import type { Palette } from './characters/palette.ts'
 import { drawSleep } from './characters/sleep.ts'
-import { artwork } from './characters/atlas.ts'
-import { modelFor } from './characters/motion.ts'
+import { artFor } from './characters/atlas.ts'
+import { modelFor, type Braids } from './characters/motion.ts'
 import { face } from './characters/face.ts'
 import type { Agent } from '../sim/model.ts'
 import { appearance, pen, type Ctx } from './art.ts'
@@ -21,7 +21,14 @@ export function expression(a: Agent) {
 }
 
 // Draw a detailed avatar when available. Retain the small pixel bust for the other models.
-export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false, colors?: Palette) {
+export function drawPortrait(
+  c: Ctx,
+  a: Agent,
+  tick: number,
+  still = false,
+  colors?: Palette,
+  braids?: Braids,
+) {
   const { model, ink } = appearance(a.id)
   const { o, b, m, h, s, t, k, e, w } = ink
   const { box, oval, pixels } = pen(c)
@@ -43,10 +50,10 @@ export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false, colo
   }
 
   const design = modelFor(a)
-  const texture = design === 'Traveler' || !colors ? undefined : artwork[design]?.face(colors)
+  const texture = colors && artFor(design, braids)?.face(colors)
   const size = texture ? 256 : 48
   if (c.canvas.width !== size) c.canvas.width = c.canvas.height = size
-  if (texture && design !== 'Traveler') return face(c, design, texture, a, mood, tick, still)
+  if (texture && design !== 'Traveler') return face(c, design, texture, a, mood, tick, still, braids)
   // Sky and distant hills
   const sky = sleep
     ? ['#28325a', '#515481', '#867cb0']

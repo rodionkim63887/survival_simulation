@@ -1,7 +1,7 @@
 import { drawSleep, sleepTrail } from './sleep.ts'
 import type { Identity } from '../../sim/model.ts'
 import { pen, surface, tree } from '../art.ts'
-import { isReclining, modelFor, weapons, type Clip, type Pose } from './motion.ts'
+import { isReclining, modelFor, weapons, type Braids, type Clip, type Pose } from './motion.ts'
 import { cell } from './body.ts'
 
 const directions = [
@@ -63,6 +63,8 @@ export function preview(
   a: Identity,
   sprite: (pose: Pose) => HTMLCanvasElement,
   still: boolean,
+  braids: Braids | undefined,
+  onStyle: (style: Braids) => void,
 ) {
   const model = modelFor(a)
   content.innerHTML = `<div class="stage">
@@ -72,12 +74,28 @@ export function preview(
       .map(([key, [name]]) => '<option value="' + key + '">' + name + '</option>')
       .join('')}</select>
     <button class="toggle"></button><button class="next">Step</button></div>
-    <small>${model} · ${weapons[model]} · Preview only</small></div>`
+    ${
+      braids
+        ? `<label class="hairstyle">Hairstyle <select>
+      <option value="forward">Forward braids</option>
+      <option value="back">Back braids</option>
+    </select></label>`
+        : ''
+    }
+    <small>${model} · ${weapons[model]} · ${braids ? 'Hair and outfit change for this run' : 'Preview only'}</small></div>`
   const canvas = content.querySelector('canvas')!,
     ctx = canvas.getContext('2d')!
   const [left, right] = Array.from(content.querySelectorAll<HTMLButtonElement>('.turn button'))
   const heading = content.querySelector('strong')!
-  const choose = content.querySelector('select')!
+  const choose = content.querySelector<HTMLSelectElement>('.playback select')!
+  const style = content.querySelector<HTMLSelectElement>('.hairstyle select')
+  if (style && braids) {
+    style.value = braids
+    style.onchange = () => {
+      onStyle(style.value as Braids)
+      render()
+    }
+  }
   const toggle = content.querySelector<HTMLButtonElement>('.toggle')!
   const next = content.querySelector<HTMLButtonElement>('.next')!
   const background = backdrop()

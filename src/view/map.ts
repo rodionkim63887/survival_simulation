@@ -6,8 +6,16 @@ import { type Agent, type World, type Point, clamp, dist, tag, pos } from '../si
 import { river, riverBank } from '../sim/world.ts'
 import { character, surface, berry } from './art.ts'
 import { body, cell } from './characters/body.ts'
-import { artwork } from './characters/atlas.ts'
-import { Motion, isReclining, modelFor, standing, type Pose } from './characters/motion.ts'
+import { artFor } from './characters/atlas.ts'
+import {
+  Motion,
+  castBraids,
+  isReclining,
+  modelFor,
+  standing,
+  type Braids,
+  type Pose,
+} from './characters/motion.ts'
 import { MapCamera } from './camera.ts'
 import { mapRuler, objectScale } from './scale.ts'
 import { terrain } from './terrain.ts'
@@ -35,6 +43,7 @@ export class MapView {
   food = berry()
   sprites = new Map<string, HTMLCanvasElement>()
   colors = new Map<number, Palette>()
+  braids = new Map<number, Braids>()
   motion = new Motion()
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   camera!: MapCamera
@@ -117,6 +126,7 @@ export class MapView {
   set(w: World) {
     this.world = w
     this.colors = castColors(w.config.seed, w.roster)
+    this.braids = castBraids(w.roster)
     this.motion = new Motion()
     this.sprites.clear()
     this.previous.clear()
@@ -186,10 +196,11 @@ export class MapView {
     const model = modelFor(this.world.roster[id - 1])
     const oldFrame = pose.clip === 'walk' || pose.clip === 'run' ? [0, 1, 0, 2][pose.frame] : 0
     const colors = this.colors.get(id)
-    const art = model === 'Traveler' ? undefined : artwork[model]
+    const braids = this.braids.get(id)
+    const art = artFor(model, braids)
     const key =
       art && colors
-        ? [model, colors.hair, colors.dress, pose.facing, pose.clip, pose.frame].join('/')
+        ? [model, braids, colors.hair, colors.dress, pose.facing, pose.clip, pose.frame].join('/')
         : [id, oldFrame].join('/')
     const cached = this.sprites.get(key)
     if (cached) return cached

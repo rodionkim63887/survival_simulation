@@ -30,6 +30,21 @@ export function modelFor(a: Identity): Model {
   return models.find((name) => name === a.name) ?? models[(a.id - 1) % models.length]
 }
 
+export type Braids = 'forward' | 'back'
+
+// Keep Saori's reference look. Alternate the two cuts among villagers
+// sharing her model, independently of the color and simulation draws.
+export function castBraids(roster: Identity[]) {
+  const styles = new Map<number, Braids>()
+  let next: Braids = 'back'
+  for (const a of roster) {
+    if (modelFor(a) !== 'Saori') continue
+    styles.set(a.id, a.name === 'Saori' ? 'forward' : next)
+    if (a.name !== 'Saori') next = next === 'back' ? 'forward' : 'back'
+  }
+  return styles
+}
+
 // Positive angles turn from screen-down towards screen-right.
 export type Facing = 0 | 1 | 2 | 3 | 4 | -3 | -2 | -1
 export function direction(dx: number, dy: number, last: Facing = 0): Facing {
