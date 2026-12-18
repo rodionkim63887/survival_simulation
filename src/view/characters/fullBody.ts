@@ -2,7 +2,12 @@ import type { Ctx } from '../art.ts'
 import type { Model, Pose } from './motion.ts'
 
 // Each model with full-body drawings has its own single resting pose.
-const restingSizes = { Tatsuya: [168, 120], Ryota: [144, 144], Daisuke: [144, 144] } as const
+const restingSizes = {
+  Tatsuya: [168, 120],
+  Ryota: [144, 144],
+  Daisuke: [144, 144],
+  Maki: [176, 100],
+} as const
 export function usesFullBody(model: Model): model is keyof typeof restingSizes {
   return model in restingSizes
 }
@@ -60,6 +65,8 @@ function drawing({ clip, facing, frame }: Pose) {
 export function poseCells(model: keyof typeof restingSizes, pose: Pose) {
   const { facing, clip, frame } = pose
   const index = drawing(pose)
+  // Maki’s cape fastens in the center, so both sides use the entire drawing.
+  if (model === 'Maki') return [index]
   const moving = clip === 'walk' || clip === 'run'
   if (!moving && clip !== 'idle' && clip !== 'offer' && clip !== 'hit') return [index]
   const angle = Math.abs(facing)

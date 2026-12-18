@@ -7,7 +7,7 @@ import { createWorld } from '../src/sim/world.ts'
 test('each model uses all 64 seeded combinations before repeating, independently of the simulation', () => {
   const w = createWorld(),
     other = createWorld()
-  const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota', 'Daisuke'].flatMap((name, index) =>
+  const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota', 'Daisuke', 'Maki'].flatMap((name, index) =>
     Array.from({ length: 65 }, (_, i) => ({
       id: index * 65 + i + 1,
       name,
@@ -20,7 +20,7 @@ test('each model uses all 64 seeded combinations before repeating, independently
   const colors = castColors(w.config.seed, roster)
   assert.deepEqual(colors, castColors(w.config.seed, roster))
   assert.notDeepEqual(colors, castColors(w.config.seed + 1, roster))
-  for (const first of [1, 66, 131, 196, 261]) {
+  for (const first of [1, 66, 131, 196, 261, 326]) {
     const pairs = new Set(Array.from({ length: 64 }, (_, i) => JSON.stringify(colors.get(first + i))))
     assert.equal(pairs.size, 64)
     assert.ok(pairs.has(JSON.stringify(colors.get(first + 64))))
@@ -47,8 +47,12 @@ test('namesakes have no special palette and can change both colors with the seed
     { id: 3, sex: 'Male', name: 'Daisuke' },
     { id: 4, sex: 'Male', name: 'Tatsuya' },
     { id: 5, sex: 'Male', name: 'Ryota' },
+    { id: 6, sex: 'Female', name: 'Maki' },
   ] as const
-  const renamed = roster.map((a, i) => ({ ...a, name: ['Mai', 'Nao', 'Koji', 'Eiji', 'Akio'][i] }))
+  const renamed = roster.map((a, i) => ({
+    ...a,
+    name: ['Mai', 'Nao', 'Koji', 'Eiji', 'Akio', 'Aya'][i],
+  }))
   const casts = Array.from({ length: 12 }, (_, seed) => {
     const cast = castColors(seed, [...roster])
     assert.deepEqual(cast, castColors(seed, renamed))
@@ -175,4 +179,30 @@ test('Daisuke dyes silver locks and the cape independently of the spearhead, bot
   const mask = dyeMask('Daisuke', 'poses', pixels, width)
   assert.ok(mask[hair] > 0 && mask[cape] < 0)
   for (const i of [steel, bottle, clasp, glint]) assert.equal(mask[i], 0)
+})
+
+test('Maki separates the red buns from the skirt while protecting the apple and boots', () => {
+  const width = 9 * 240
+  const pixels = new Uint8ClampedArray(width * 624 * 4)
+  const samples = [
+    // Cell, local coordinates, red, green, blue
+    [3, 118, 40, 210, 99, 63],
+    [3, 102, 104, 243, 134, 50],
+    [3, 121, 140, 212, 96, 62],
+    [3, 120, 101, 247, 200, 113],
+    [2, 143, 162, 201, 119, 84],
+    [21, 178, 169, 167, 46, 41],
+    [23, 145, 90, 212, 50, 36],
+    [23, 145, 148, 212, 96, 62],
+  ]
+  const points = samples.map(([cell, x, y, r, g, b]) => {
+    const p = (Math.floor(cell / 9) * 208 + y) * width + (cell % 9) * 240 + x
+    pixels.set([r, g, b, 255], p * 4)
+    return p
+  })
+  const mask = dyeMask('Maki', 'poses', pixels, width)
+  assert.deepEqual(
+    points.map((p) => Math.sign(mask[p])),
+    [1, -1, -1, 0, 0, 0, 0, -1],
+  )
 })

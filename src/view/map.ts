@@ -7,7 +7,7 @@ import { river, riverBank } from '../sim/world.ts'
 import { character, surface, berry } from './art.ts'
 import { body, cell } from './characters/body.ts'
 import { artwork } from './characters/atlas.ts'
-import { Motion, modelFor, standing, type Pose } from './characters/motion.ts'
+import { Motion, isReclining, modelFor, standing, type Pose } from './characters/motion.ts'
 import { MapCamera } from './camera.ts'
 import { mapRuler, objectScale } from './scale.ts'
 import { terrain } from './terrain.ts'
@@ -168,7 +168,7 @@ export class MapView {
       const at = this.screen(a)
       const model = modelFor(a)
       const rest = this.motion.pose(a, this.world.tick).clip === 'rest'
-      const reclining = rest && model === 'Tatsuya'
+      const reclining = rest && isReclining(model)
       at.y -= (reclining ? 12 : model === 'Traveler' || rest ? 15 : 20) * this.scale
       const d = Math.hypot(
         (p.x - at.x) * (reclining ? 0.65 : 1),
@@ -363,7 +363,7 @@ export class MapView {
     const trails: Point[] = []
     for (const p of visible) {
       if (p.pose.clip !== 'rest') continue
-      const reclining = modelFor(p.a) === 'Tatsuya'
+      const reclining = isReclining(modelFor(p.a))
       const trailBase = (reclining ? 26 : 17) * s
       const y = p.y - trailBase
       // Start by the head, moving to the free side in a crowded shelter.

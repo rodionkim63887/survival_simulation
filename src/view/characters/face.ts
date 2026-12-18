@@ -9,6 +9,7 @@ import type { expression } from '../portrait.ts'
 const landmarks = {
   Yumi: { center: 231, eye: 232, gap: 60, lid: 300, mouth: [232, 387], skin: '#ffe5cf' },
   Saori: { center: 256, eye: 260, gap: 56, lid: 282, mouth: [257, 362], skin: '#ffe4cb' },
+  Maki: { center: 256, eye: 257, gap: 67, lid: 289, mouth: [257, 378], skin: '#ffead8' },
   Tatsuya: { center: 251, eye: 251, gap: 54, lid: 264, mouth: [253, 367], skin: '#f6c194' },
   Daisuke: { center: 258, eye: 259, gap: 58, lid: 281, mouth: [260, 385], skin: '#ffead6' },
   Ryota: { center: 259, eye: 259, gap: 57, lid: 290, mouth: [261, 385], skin: '#ffe9d5' },
@@ -62,6 +63,7 @@ export function face(
       c.fillStyle = skin
       if (narrowEyes) c.fillRect(x - 43, y - 19, 88, closed ? 40 : 16)
       else if (ryota) c.fillRect(x - 36, y - 27, 72, closed ? 57 : 22)
+      else if (model === 'Maki') c.fillRect(x - 39, y - 36, 78, closed ? 74 : 31)
       else c.fillRect(x - 38, y - 34, 76, closed ? 71 : 29)
       const curve = smile ? -8 : 6
       const lid = y + (closed ? 11 : -4)

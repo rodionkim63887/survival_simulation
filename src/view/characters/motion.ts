@@ -3,7 +3,7 @@ import type { Agent, Identity, Point } from '../../sim/model.ts'
 // Add each new design to its pool once. Namesakes get first choice, and
 // everyone else cycles through the same pool by stable roster ID.
 const modelsBySex = {
-  Female: ['Yumi', 'Saori'],
+  Female: ['Yumi', 'Saori', 'Maki'],
   Male: ['Tatsuya', 'Ryota', 'Daisuke'],
 } as const satisfies Record<Identity['sex'], readonly string[]>
 
@@ -11,11 +11,16 @@ export type Model = (typeof modelsBySex)[Identity['sex']][number] | 'Traveler'
 export const weapons = {
   Yumi: 'Rapier',
   Saori: 'Broadsword',
+  Maki: 'Dagger',
   Tatsuya: 'Heavy broadsword',
   Ryota: 'Wooden club',
   Daisuke: 'Spear',
   Traveler: 'Unarmed',
 } as const satisfies Record<Model, string>
+
+export function isReclining(model: Model) {
+  return model === 'Tatsuya' || model === 'Maki'
+}
 
 export function modelFor(a: Identity): Model {
   const models: readonly Model[] = modelsBySex[a.sex]

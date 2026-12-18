@@ -104,9 +104,9 @@ test('boots meet the moving hem on every walk and run frame', () => {
         }
 })
 
-for (const model of ['Tatsuya', 'Ryota', 'Daisuke'] as const) {
+for (const model of ['Tatsuya', 'Ryota', 'Daisuke', 'Maki'] as const) {
   test(model + ' uses one resting cell and keeps both breathing frames grounded', () => {
-    const [width, height] = model === 'Tatsuya' ? [168, 120] : [144, 144]
+    const [width, height] = model === 'Maki' ? [176, 100] : model === 'Tatsuya' ? [168, 120] : [144, 144]
     const png = readFileSync(
       new URL('../src/view/characters/assets/' + model.toLowerCase() + '-rest.png', import.meta.url),
     )
@@ -257,6 +257,21 @@ test('Daisuke keeps his clasp on the left, with complete cape backs and alternat
           assert.ok(index === 9 || index === 10)
           assert.equal(cape.flipped, false)
           assert.equal(layer(175).flipped, frame === 3)
+        }
+      }
+})
+
+test('Maki keeps the whole cape and dress together in all directions', () => {
+  for (const facing of directions)
+    for (const clip of ['walk', 'run'] as const)
+      for (let frame = 0; frame < 4; frame++) {
+        const parts = slices('Maki', { facing, clip, frame })
+        const alternateBoot = facing === 4 && frame === 3
+        assert.equal(parts.length, alternateBoot ? 2 : 1)
+        assert.equal(parts[0].flipped, facing < 0)
+        if (alternateBoot) {
+          assert.equal(parts[0].end, parts[1].start)
+          assert.equal(parts[1].flipped, true)
         }
       }
 })

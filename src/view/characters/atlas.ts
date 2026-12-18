@@ -76,6 +76,9 @@ export async function loadCast() {
     daisuke,
     daisukeFace,
     daisukeRest,
+    maki,
+    makiFace,
+    makiRest,
   ] = await Promise.all([
     texture(new URL('./assets/yumi.png', import.meta.url)),
     texture(new URL('./assets/saori.png', import.meta.url)),
@@ -91,6 +94,9 @@ export async function loadCast() {
     texture(new URL('./assets/daisuke.png', import.meta.url)),
     texture(new URL('./assets/daisuke-face.png', import.meta.url)),
     texture(new URL('./assets/daisuke-rest.png', import.meta.url)),
+    texture(new URL('./assets/maki.png', import.meta.url)),
+    texture(new URL('./assets/maki-face.png', import.meta.url)),
+    texture(new URL('./assets/maki-rest.png', import.meta.url)),
   ])
   function register(
     model: Featured,
@@ -109,4 +115,5 @@ export async function loadCast() {
   register('Tatsuya', tatsuya, portrait, reclining)
   register('Ryota', ryota, ryotaFace, ryotaRest)
   register('Daisuke', daisuke, daisukeFace, daisukeRest)
+  register('Maki', maki, makiFace, makiRest)
 }

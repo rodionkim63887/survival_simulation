@@ -244,9 +244,53 @@ function daisukeMaterial(sheet: Sheet, x: number, y: number, r: number, g: numbe
   return 1
 }
 
+// The skirt and buns are almost the same red. Separate them at the cape,
+// following its diagonal edge when Maki is curled up.
+// prettier-ignore
+const makiBangs = [
+  0,0,512,0,512,455,390,455,390,341,399,325,399,283,381,288,380,455,352,455,
+  352,345,335,339,357,302,357,252,318,251,289,183,289,253,253,263,224,215,
+  220,163,182,230,157,248,160,299,176,339,152,346,152,455,134,455,134,288,
+  113,283,113,343,123,346,123,455,0,455,
+]
+function makiMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  const red = r - g
+  if (red < 21 || b > 153) return 0
+  if (sheet === 'face') {
+    if (y < 455) return inside(x, y, makiBangs) ? 1 : 0
+    if (Math.abs(x - 257) < (y < 503 ? 54 : 26) && y < 559) return 0
+    return red > 32 && g - b > 12 ? -1 : 0
+  }
+  if (sheet === 'rest') {
+    if (x < 99 && x + y < 139) return 1
+    return x < 148 && red > 32 ? -1 : 0
+  }
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  const row = y % frameHeight,
+    local = x % frameWidth
+  const crouch = index === 21 || index === 24
+  // The fruit sits beside her mouth only while eating. Keep the skirt
+  // beneath it in the same dye region as in the empty-handed poses.
+  if (
+    (index === 21 && local >= 167 && row > 150) ||
+    (index === 22 && row > 84 && row < 122 && local > 139) ||
+    (index === 23 && row > 72 && row < 114 && local > 134)
+  )
+    return 0
+  const level = crouch ? row - 33 : row
+  if (level > 76 && level < 123 && red > 72 && g - b > red * 0.54 && g < 156 && b < 87) return -1
+  if (level < 95 && g < 169 && g - b < red * 0.52 && (level < 55 || (red > 50 && b < 99))) return 1
+  // The tops of the boots and the bent knee are warm brown. Only the
+  // deeper reds below the belt belong to the skirt.
+  if (row > (crouch ? 138 : 115) && row < 168 && red > 58 && g - b < red * 0.47 && red > r * 0.466)
+    return -1
+  return 0
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
+  if (model === 'Maki') return makiMaterial(sheet, x, y, r, g, b)
   if (model === 'Daisuke') return daisukeMaterial(sheet, x, y, r, g, b)
   if (model === 'Ryota') return ryotaMaterial(sheet, x, y, r, g, b)
   if (model === 'Tatsuya') return tatsuyaMaterial(sheet, x, y, r, g, b)
@@ -327,6 +371,7 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
   const [hairMid, dressMid] = {
     Yumi: portrait ? [78, 86] : [96, 105],
     Saori: [196, portrait ? 112 : 135],
+    Maki: [portrait ? 125 : 117, portrait ? 145 : 125],
     Daisuke: [190, portrait ? 72 : 82],
     Ryota: [portrait ? 117 : 136, portrait ? 97 : 91],
     Tatsuya: [portrait ? 165 : 156, portrait ? 79 : sheet === 'rest' ? 96 : 105],

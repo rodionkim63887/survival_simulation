@@ -1,7 +1,7 @@
 import { drawSleep, sleepTrail } from './sleep.ts'
 import type { Identity } from '../../sim/model.ts'
 import { pen, surface, tree } from '../art.ts'
-import { modelFor, weapons, type Clip, type Pose } from './motion.ts'
+import { isReclining, modelFor, weapons, type Clip, type Pose } from './motion.ts'
 import { cell } from './body.ts'
 
 const directions = [
@@ -97,7 +97,7 @@ export function preview(
     const bodyFrame = clip === 'rest' ? Math.floor((frame * 2) / count) : frame
     ctx.drawImage(sprite({ facing: angles[direction], clip, frame: bodyFrame }), 160 - cell.footX, 0)
     if (clip === 'rest') {
-      const reclining = model === 'Tatsuya'
+      const reclining = isReclining(model)
       const side = reclining && angles[direction] >= 0 ? -1 : 1
       drawSleep(ctx, 160 + side * 42, reclining ? 78 : 107, 2.4, frame, side)
     }

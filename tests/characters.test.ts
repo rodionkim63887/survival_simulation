@@ -13,11 +13,13 @@ test('reference models retain their own names and weapons across IDs', () => {
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Ryota' }), 'Ryota')
   assert.equal(modelFor({ id: 2, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Daisuke' }), 'Daisuke')
+  assert.equal(modelFor({ id: 1, sex: 'Female', name: 'Maki' }), 'Maki')
+  assert.equal(weapons.Maki, 'Dagger')
   assert.equal(weapons.Daisuke, 'Spear')
   assert.equal(weapons.Ryota, 'Wooden club')
   assert.equal(weapons.Tatsuya, 'Heavy broadsword')
   assert.notEqual(weapons.Yumi, weapons.Saori)
-  for (const model of ['saori', 'yumi', 'tatsuya', 'ryota', 'daisuke'])
+  for (const model of ['saori', 'yumi', 'tatsuya', 'ryota', 'daisuke', 'maki'])
     for (const portrait of [false, true]) {
       const file = model + (portrait ? '-face' : '') + '.png'
       const png = readFileSync(new URL('../src/view/characters/assets/' + file, import.meta.url))
@@ -34,8 +36,10 @@ test('villagers share the models for their sex even without a namesake in the ro
   assert.ok(men.length > 1)
   assert.deepEqual(new Set(men.map(modelFor)), new Set(designs))
   for (const a of men) assert.equal(modelFor(a), designs[(a.id - 1) % designs.length])
-  for (const a of roster.filter((a) => a.sex === 'Female' && !['Saori', 'Yumi'].includes(a.name)))
-    assert.equal(modelFor(a), a.id % 2 ? 'Yumi' : 'Saori')
+  const femaleDesigns = ['Yumi', 'Saori', 'Maki']
+  const women = roster.filter((a) => a.sex === 'Female' && !femaleDesigns.includes(a.name))
+  assert.deepEqual(new Set(women.map(modelFor)), new Set(femaleDesigns))
+  for (const a of women) assert.equal(modelFor(a), femaleDesigns[(a.id - 1) % femaleDesigns.length])
 })
 test('actual travel, including detours, controls all eight facings and stationary agents keep their last heading', () => {
   const vectors = [
