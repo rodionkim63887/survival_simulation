@@ -11,6 +11,15 @@ const front = 0,
   idle = 3,
   stride = 4,
   armed = 5
+// Bounds of each boot in its source cell. Keep the sword and shadows out.
+const bootsByCell = [
+  [62, 80, 80, 100],
+  [62, 80, 80, 98],
+  [62, 80, 80, 100],
+  [61, 81, 81, 104],
+  [46, 74, 86, 116],
+  [29, 60, 92, 122],
+]
 
 function sword(c: Ctx, model: Featured, angle: number) {
   const rapier = weapons[model] === 'Rapier'
@@ -37,101 +46,129 @@ function sword(c: Ctx, model: Featured, angle: number) {
   c.restore()
 }
 
+// One row per character. The resting pose has its own feet and folded limbs,
+// so the whole silhouette breathes as one, with the boots on the ground.
+function seated(c: Ctx, sheet: CanvasImageSource, model: Featured, angle: number, frame: number) {
+  const column = angle === 0 ? 0 : angle <= 2 ? 1 : 2
+  const height = 128 - 2 * frame
+  c.drawImage(sheet, column * 128, model === 'Yumi' ? 0 : 128, 128, 128, -64, 1 - height, 128, height)
+  const { pixels } = pen(c)
+  pixels(40, -110 - frame * 5, ['wwwwww', '....ww', '...ww.', '..ww..', '.ww...', 'wwwwww'], {
+    w: '#ffffff',
+  })
+}
+
+// Trace the inside edge of the original sword. This keeps the knuckles,
+// skirt outline and entire front boot when we replace the blade or walk.
+function withoutBlade(c: Ctx) {
+  c.beginPath()
+  c.moveTo(-60, 0)
+  c.lineTo(45, 0)
+  c.lineTo(45, 101)
+  c.lineTo(20, 101)
+  c.lineTo(20, 121)
+  c.lineTo(23, 129)
+  c.lineTo(30, 139)
+  c.lineTo(30, 146)
+  c.lineTo(34, 149)
+  c.lineTo(34, 165)
+  c.lineTo(-60, 165)
+  c.closePath()
+  c.clip()
+}
+
 export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Pose) {
   const { facing, clip, frame } = pose
-  const angle = Math.abs(facing),
-    side = angle === 2,
-    diagonal = angle === 1,
-    away = angle >= 3
-  const walking = clip === 'walk' || clip === 'run',
-    fast = clip === 'run'
+  const angle = Math.abs(facing)
+  c.save()
+  c.translate(cell.footX, cell.footY)
+  if (facing < 0) c.scale(-1, 1)
+  if (clip === 'rest') {
+    seated(c, sheet, model, angle, frame)
+    c.restore()
+    return
+  }
+  const walking = clip === 'walk' || clip === 'run'
   const attack = clip === 'attack',
     guard = clip === 'guard',
     ready = attack || guard
-  const rest = clip === 'rest',
-    gather = clip === 'gather' || clip === 'fill',
-    consume = clip === 'eat' || clip === 'drink'
-  const step = walking ? [0, 1, 0, -1][frame] : 0
-  const down = rest ? 21 : gather ? 6 + frame * 6 : guard ? 4 + frame * 2 : 0
-  const bounce = walking ? (step ? 0 : fast ? 7 : 4) : clip === 'idle' ? frame * 2 : 0
-  const offset = down - bounce
+  const gather = clip === 'gather' || clip === 'fill'
+  const consume = clip === 'eat' || clip === 'drink'
+  const longStep = walking && frame % 2 === 1 && angle !== 0 && angle !== 4
+  const useGrip = (ready || (longStep && frame === 1)) && angle < 3
+  const base = useGrip
+    ? armed
+    : longStep && angle < 3
+      ? stride
+      : [front, idle, profile, rear, rear][angle]
   const lean = clip === 'hit' ? [-7, -3][frame] : attack ? [-3, 0, 7, 3][frame] : 0
-  c.save()
-  c.translate(cell.footX, cell.footY - 187)
-  if (facing < 0) c.scale(-1, 1)
-  // All coordinates below are local to a 160 x 192 source pose facing right.
+  const bounce = walking && frame % 2 === 0 ? (clip === 'run' ? 6 : 4) : 0
+  const offset = gather ? 5 + frame * 5 : guard ? 4 + frame * 2 : clip === 'idle' ? frame * 2 : -bounce
+  c.translate(lean, offset - 187)
+
+  // Source cells are 160 x 192. Only the profile faces left in the original.
   function part(index: number, x: number, y: number, w: number, h: number, dx = 0, dy = 0) {
-    c.drawImage(sheet, index * 160 + x, y, w, h, x - 80 + dx, y + dy, w, h)
-  }
-  const inProfile = side || angle === 3
-  const longStep = !!step && angle !== 0 && angle !== 4
-  const reach = longStep && !away && step === 1
-  const base =
-    (ready && !away) || reach
-      ? armed
-      : longStep || diagonal
-        ? stride
-        : inProfile
-          ? profile
-          : away
-            ? rear
-            : front
-  // A left-facing profile is the one exceptional orientation in the source.
-  function section(index: number, top: number, bottom: number, dx = 0, dy = 0) {
     c.save()
     if (index === profile) c.scale(-1, 1)
-    part(index, 21, top, 118, bottom - top, dx, dy)
+    c.drawImage(sheet, index * 160 + x, y, w, h, x - 80 + dx, y + dy, w, h)
     c.restore()
   }
-  // Swap the foot in contact with the ground. Overlap the hem by a few
-  // pixels so the raised leg stays attached even during a running stride.
-  const boots = base === stride && !longStep ? front : base
-  if (!rest) {
-    if (boots === profile) section(profile, 161, 189)
-    else
-      for (const i of [-1, 1]) {
-        const lift =
-          walking && (frame === 0 ? i === 1 : frame === 2 ? i === -1 : !longStep && i === step) ? 6 : 0
-        const spread = longStep && fast && boots === stride ? 2 * i : 0
-        const start = boots === armed ? 151 : boots === stride ? 155 : 160
-        const end = boots === armed ? 115 : 126
-        part(boots, i < 0 ? 22 : 80, start, i < 0 ? 58 : end - 80, 189 - start, spread + lean, -lift)
-      }
+
+  // Keep every hem intact. The horizontal join must be below the lowest
+  // ruffle for this particular drawing. Extend only the boots to meet the
+  // floor as the body rises, or shorten them when crouching.
+  const seam = base === stride || base === armed ? 165 : 170
+  const turned = angle === 3
+  const boots = turned ? (longStep ? stride : profile) : base
+  const bootTop = boots === stride || boots === armed ? 165 : 170
+  const lift = walking && !longStep ? (frame === 0 || frame === 3 ? 1 : -1) : 0
+  if (turned) {
+    c.translate(-3, 0)
+    c.scale(0.9, 1)
+  }
+  const [outerLeft, innerLeft, innerRight, outerRight] = bootsByCell[boots]
+  for (const leg of [-1, 1]) {
+    const raise = leg === lift ? 5 : 0
+    const inset = turned && longStep ? -5 * leg : 0
+    const left = leg < 0 ? outerLeft : innerRight
+    const right = leg < 0 ? innerLeft : outerRight
+    c.save()
+    c.translate(inset, seam)
+    c.scale(1, (187 - seam - offset - raise) / (187 - bootTop))
+    c.translate(0, -bootTop)
+    if (model === 'Saori' && boots === stride) {
+      // The ground shadow extends past the heels on this cell.
+      part(boots, Math.max(48, left), bootTop, right - Math.max(48, left), 183 - bootTop)
+      const heel = leg < 0 ? 56 : 92
+      part(boots, heel, 183, leg < 0 ? 18 : 17, 4)
+    } else part(boots, left, bootTop, right - left, 187 - bootTop)
+    c.restore()
+  }
+
+  // A rear-facing character grips the weapon on the far side.
+  if (ready && angle >= 3) {
+    c.save()
+    c.translate(32, 128)
+    sword(c, model, guard ? -1.15 : [-1.45, -1.22, -0.96, -0.6][frame])
+    c.restore()
   }
   c.save()
-  c.translate(lean, offset)
-  if (base === armed) {
-    // The atlas includes a blade in the recovery pose. Keep only the grip,
-    // then draw the model's weapon at the current point along its arc.
-    c.save()
-    c.beginPath()
-    c.moveTo(-58, 0)
-    c.lineTo(40, 0)
-    c.lineTo(40, 100)
-    c.lineTo(16, 115)
-    c.lineTo(29, 155)
-    c.lineTo(-58, 155)
-    c.closePath()
-    c.clip()
-    section(armed, 0, 155)
-    c.restore()
-    if (angle === 0) section(front, 0, 78)
-    else if (reach) section(side ? profile : idle, 0, 76)
-  } else if (angle === 3) {
-    // Combine turned shoulders with the back view, retaining a sliver of cheek.
-    section(base, 60, 166)
-    section(rear, 0, 80, -3)
-    if (model === 'Saori') part(rear, 48, 68, 19, 42, -4)
-  } else if (diagonal) {
-    section(stride, 71, 165)
-    section(idle, 0, 76, 2)
-  } else if (side && longStep) {
-    section(stride, 70, 165)
-    section(profile, 0, 77)
-  } else {
-    section(base, 0, 166)
+  if (useGrip) withoutBlade(c)
+  // Rear views always use the complete back, including both braids.
+  const head = [front, armed, profile, rear, rear][angle]
+  const top = head !== base ? 80 : 0
+  part(base, 21, top, 118, seam - top)
+  if (top) part(head, 30, 0, 100, 82)
+  if (model === 'Saori' && base === idle) part(armed, 38, 76, 22, 34)
+  if (model === 'Saori' && head === profile && base !== profile) part(base, 49, 74, 18, 19)
+  if (useGrip && !ready) {
+    // Continue the folds up to the fist where the sword guard used to be.
+    c.translate(0, 2 * 133)
+    c.scale(1, -1)
+    part(armed, 86, 133, 14, 10)
   }
-  if (ready) {
+  c.restore()
+  if (ready && angle < 3) {
     c.save()
     c.translate(15, 116)
     sword(
@@ -141,9 +178,7 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
         ? -1.15
         : angle === 0
           ? [-1.25, -0.24, 0.73, 1.07][frame]
-          : away
-            ? [-1.6, -1.35, -0.96, -0.6][frame]
-            : [-1.32, -0.64, 0.05, 0.81][frame],
+          : [-1.32, -0.64, 0.05, 0.81][frame],
     )
     c.restore()
     part(armed, 86, 105, 12, 14)
@@ -178,11 +213,5 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
     })
     c.restore()
   }
-  if (rest) {
-    pen(c).pixels(27, 14 - frame * 5, ['wwwwww', '....ww', '...ww.', '..ww..', '.ww...', 'wwwwww'], {
-      w: '#ffffff',
-    })
-  }
-  c.restore()
   c.restore()
 }

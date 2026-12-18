@@ -162,7 +162,8 @@ export class MapView {
       min = Math.max(14, this.scale * 12)
     for (const a of this.world.agents) {
       const at = this.screen(a)
-      at.y -= (a.sex === 'Male' ? 15 : 20) * this.scale
+      const short = a.sex === 'Male' || this.motion.pose(a, this.world.tick).clip === 'rest'
+      at.y -= (short ? 15 : 20) * this.scale
       const d = Math.hypot(p.x - at.x, (p.y - at.y) * 0.55)
       if (d < min) {
         closest = a
@@ -175,7 +176,8 @@ export class MapView {
   sprite(id: number, pose: Pose = standing) {
     const model = modelFor(this.world.roster[id - 1])
     const oldFrame = pose.clip === 'walk' || pose.clip === 'run' ? [0, 1, 0, 2][pose.frame] : 0
-    const sheet = model === 'Traveler' ? undefined : artwork[model]?.poses
+    const sheet =
+      model === 'Traveler' ? undefined : artwork[model]?.[pose.clip === 'rest' ? 'rest' : 'poses']
     const key = sheet ? [model, pose.facing, pose.clip, pose.frame].join('/') : [id, oldFrame].join('/')
     const cached = this.sprites.get(key)
     if (cached) return cached
@@ -307,17 +309,20 @@ export class MapView {
     document.querySelector<HTMLElement>('#zones')!.hidden = !overlays['Zone labels']
     const visible = [...w.agents]
       .sort((a, b) => a.y - b.y)
-      .map((a) => ({ a, ...this.screen(a), highlight: a === chosen || a.id === this.hover }))
+      .map((a) => {
+        const pose = this.motion.pose(a, w.tick, this.reducedMotion.matches)
+        const height = (a.sex === 'Male' || pose.clip === 'rest' ? 32 : 43) * s
+        return { a, ...this.screen(a), pose, height, highlight: a === chosen || a.id === this.hover }
+      })
       .filter(
         ({ x, y }) => x >= -15 * s && x <= camera.w + 15 * s && y >= -3 * s && y <= camera.h + 44 * s,
       )
-    for (const { a, x, y, highlight } of visible) {
+    for (const { a, x, y, highlight, pose } of visible) {
       ellipse({ x, y }, 12 * s, 4.5 * s, '#23391e61')
       if (highlight) {
         ellipse({ x, y }, 16 * s, 7 * s, '#fffad5', true)
         ellipse({ x, y }, 14 * s, 5 * s, '#2f543c99', true)
       }
-      const pose = this.motion.pose(a, w.tick, this.reducedMotion.matches)
       const image = this.sprite(a.id, pose)
       if (image.width === cell.width) {
         const size = s * 0.235
@@ -342,7 +347,7 @@ export class MapView {
     c.font = '800 11px "Nunito Sans Variable",sans-serif'
     c.textAlign = 'center'
     const labels: { x: number; top: number; width: number }[] = []
-    for (const { a, x, y, highlight } of visible.sort(
+    for (const { a, x, y, highlight, height } of visible.sort(
       (a, b) => Number(b.highlight) - Number(a.highlight),
     )) {
       if (highlight || overlays.Names || overlays['Individual IDs'] || a.plan.action === 'Rest') {
@@ -357,7 +362,7 @@ export class MapView {
         c.beginPath()
         const width = Math.ceil(c.measureText(txt).width) + 12
         const cx = clamp(x, width / 2, camera.w - width / 2)
-        const above = y - (a.sex === 'Male' ? 32 : 43) * s - 17
+        const above = y - height - 17
         const below = y + 6 * s
         const top =
           [above, below, above - 17, below + 17].find(
@@ -372,7 +377,7 @@ export class MapView {
                   p.a !== a &&
                   Math.abs(p.x - cx) < width / 2 + 10 * s &&
                   t < p.y + 3 * s &&
-                  t + 16 > p.y - 42 * s,
+                  t + 16 > p.y - p.height,
               ),
           ) ?? clamp(above, 0, camera.h - 16)
         labels.push({ x: cx, top, width })
