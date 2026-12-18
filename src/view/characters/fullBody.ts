@@ -90,6 +90,42 @@ export function cellOrigin(index: number) {
   return { x: (index % columns) * frameWidth, y: Math.floor(index / columns) * frameHeight }
 }
 
+// Position the closed smile on each visible face before the sprite is
+// mirrored. The same cells keep their original expression for other actions.
+const akaneSmiles: Partial<Record<number, [left: number, top: number, width: number]>> = {
+  3: [114, 81, 14],
+  12: [112, 80, 14],
+  13: [112, 80, 14],
+  4: [122, 81, 12],
+  14: [136, 87, 12],
+  20: [122, 81, 12],
+  18: [134, 81, 6],
+  0: [138, 80, 6],
+  1: [137, 81, 6],
+  2: [138, 80, 6],
+  19: [146, 86, 6],
+}
+
+function closedSmile(c: Ctx, index: number) {
+  const mouth = akaneSmiles[index]
+  if (!mouth) return
+  const [left, y, width] = mouth
+  const x = left - frameWidth / 2
+  c.fillStyle = '#f6b475'
+  c.fillRect(x, y, width, width === 6 ? 3 : 5)
+  c.fillStyle = '#793e2c'
+  if (width === 6) {
+    c.fillRect(x, y + 1, 2, 1)
+    c.fillRect(x + 2, y + 2, 4, 1)
+    return
+  }
+  c.fillRect(x + 1, y + 2, 2, 1)
+  c.fillRect(x + 3, y + 3, 2, 1)
+  c.fillRect(x + 6, y + 3, width - 9, 1)
+  c.fillRect(x + width - 3, y + 2, 2, 1)
+  c.fillRect(x + width - 1, y, 1, 2)
+}
+
 export function drawFullBody(
   c: Ctx,
   sheet: CanvasImageSource,
@@ -164,5 +200,6 @@ export function drawFullBody(
     part(index, 0, hem)
     part(index, hem, frameHeight, -1)
   } else part(index, 0, frameHeight)
+  if (model === 'Akane' && (clip === 'idle' || moving)) closedSmile(c, index)
   c.restore()
 }
