@@ -113,17 +113,19 @@ function closedSmile(c: Ctx, index: number) {
   const x = left - frameWidth / 2
   c.fillStyle = '#f6b475'
   c.fillRect(x, y, width, width === 6 ? 3 : 5)
-  c.fillStyle = '#793e2c'
+  // Antialias the smile at sprite resolution, keeping the surrounding pixels crisp.
+  c.beginPath()
   if (width === 6) {
-    c.fillRect(x, y + 1, 2, 1)
-    c.fillRect(x + 2, y + 2, 4, 1)
-    return
+    c.moveTo(x + 0.5, y + 1.3)
+    c.quadraticCurveTo(x + 2, y + 2.6, x + 5.5, y + 2.3)
+  } else {
+    c.moveTo(x + 1.5, y + 2.2)
+    c.bezierCurveTo(x + 4, y + 4, x + width - 3, y + 4.3, x + width - 0.8, y + 0.7)
   }
-  c.fillRect(x + 1, y + 2, 2, 1)
-  c.fillRect(x + 3, y + 3, 2, 1)
-  c.fillRect(x + 6, y + 3, width - 9, 1)
-  c.fillRect(x + width - 3, y + 2, 2, 1)
-  c.fillRect(x + width - 1, y, 1, 2)
+  c.strokeStyle = '#995440'
+  c.lineWidth = 1
+  c.lineCap = 'round'
+  c.stroke()
 }
 
 export function drawFullBody(
