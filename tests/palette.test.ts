@@ -69,22 +69,26 @@ test('namesakes have no special palette and can change both colors with the seed
 })
 
 test('warm skin at the hairline, sleeves, and sword stay clear of Saori’s dyes', () => {
-  const w = 960
-  const pixels = new Uint8ClampedArray(w * 192 * 4)
-  const at = (cell: number, x: number, y: number) => y * w + cell * 160 + x
+  const w = 2160
+  const pixels = new Uint8ClampedArray(w * 624 * 4)
+  const at = (cell: number, x: number, y: number) =>
+    (Math.floor(cell / 9) * 208 + y) * w + (cell % 9) * 240 + x
   const skin = [
-    at(0, 82, 47),
-    at(1, 61, 58),
-    at(1, 87, 57),
-    at(3, 86, 55),
-    at(4, 96, 59),
-    at(5, 96, 50),
-    at(1, 86, 94),
-    at(4, 76, 90),
-    at(5, 116, 132),
+    at(0, 137, 65),
+    at(1, 112, 70),
+    at(3, 120, 60),
+    at(4, 130, 73),
+    at(6, 88, 130),
+    at(7, 186, 100),
+    at(12, 113, 70),
+    at(18, 140, 70),
+    at(21, 160, 100),
+    at(24, 163, 107),
+    at(25, 130, 67),
+    at(26, 135, 68),
   ]
-  const braid = at(2, 65, 87),
-    dress = at(2, 80, 138)
+  const braid = at(3, 104, 96),
+    dress = at(3, 120, 142)
   for (const i of [...skin, braid]) pixels.set([246, 196, 135, 255], i * 4)
   pixels.set([142, 137, 96, 194], dress * 4)
   const mask = dyeMask('Saori', 'poses', pixels, w)
@@ -102,15 +106,27 @@ test('warm skin at the hairline, sleeves, and sword stay clear of Saori’s dyes
 })
 
 test('Yumi’s purple eyes, hair and dress have separate masks even for identical colors', () => {
-  const w = 960,
-    pixels = new Uint8ClampedArray(w * 192 * 4)
-  const eye = 55 * w + 69,
-    bangs = 49 * w + 80,
-    dress = 136 * w + 80
+  const w = 2160,
+    pixels = new Uint8ClampedArray(w * 624 * 4)
+  const eye = 64 * w + 3 * 240 + 108,
+    bangs = 49 * w + 3 * 240 + 120,
+    dress = 136 * w + 3 * 240 + 120
   for (const i of [eye, bangs, dress]) pixels.set([131, 82, 113, 255], i * 4)
   const mask = dyeMask('Yumi', 'poses', pixels, w)
   assert.equal(mask[eye], 0)
   assert.ok(mask[bangs] > 0 && mask[dress] < 0)
+})
+
+test('Yumi keeps front clips while the angled sheets supply hair behind the moving pair', () => {
+  const width = 2160
+  const pixels = new Uint8ClampedArray(width * 624 * 4)
+  const front = 40 * width + 3 * 240 + 148
+  const profile = 42 * width + 144
+  const picking = (2 * 208 + 67) * width + 3 * 240 + 185
+  for (const p of [front, profile, picking]) pixels.set([255, 240, 213, 255], p * 4)
+  const mask = dyeMask('Yumi', 'poses', pixels, width)
+  assert.equal(mask[front], 0)
+  assert.ok(mask[profile] > 0 && mask[picking] > 0)
 })
 
 test('Tatsuya dyes hair, beard and tunic without recoloring skin, boots or belts', () => {

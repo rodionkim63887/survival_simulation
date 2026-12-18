@@ -1,7 +1,9 @@
-import type { Ctx } from '../art.ts'
-import type { Model, Pose } from './motion.ts'
+import { drawPins } from './hairpins.ts'
+import { pen, type Ctx } from '../art.ts'
+import type { Featured } from './atlas.ts'
+import type { Pose } from './motion.ts'
 
-// Each model with full-body drawings has its own single resting pose.
+// Yumi and Saori have separate seated views on a shared sheet.
 const restingSizes = {
   Tatsuya: [168, 120],
   Ryota: [144, 144],
@@ -10,9 +12,6 @@ const restingSizes = {
   Maki: [176, 100],
   Akane: [200, 100],
 } as const
-export function usesFullBody(model: Model): model is keyof typeof restingSizes {
-  return model in restingSizes
-}
 
 export function drawRest(
   c: Ctx,
@@ -64,11 +63,10 @@ function drawing({ clip, facing, frame }: Pose) {
 
 // Keep the strap on the wearer's left shoulder. The diagonal drawings
 // disagree about which shoulder carries the bag, even before mirroring.
-export function poseCells(model: keyof typeof restingSizes, pose: Pose) {
+export function poseCells(model: Featured, pose: Pose) {
   const { facing, clip, frame } = pose
   const index = drawing(pose)
-  // Centered capes and Akane’s matching daggers allow whole drawings to be mirrored.
-  if (model === 'Maki' || model === 'Kazuki' || model === 'Akane') return [index]
+  if (model !== 'Tatsuya' && model !== 'Ryota' && model !== 'Daisuke') return [index]
   const moving = clip === 'walk' || clip === 'run'
   if (!moving && clip !== 'idle' && clip !== 'offer' && clip !== 'hit') return [index]
   const angle = Math.abs(facing)
@@ -128,12 +126,42 @@ function closedSmile(c: Ctx, index: number) {
   c.stroke()
 }
 
-export function drawFullBody(
-  c: Ctx,
-  sheet: CanvasImageSource,
-  model: keyof typeof restingSizes,
-  pose: Pose,
-) {
+function scabbard(c: Ctx, x: number, y: number, tilt: number) {
+  c.save()
+  c.translate(x, y)
+  c.scale(2, 2)
+  const { pixels, box } = pen(c)
+  const leather = { o: '#301e21', d: '#49302b', m: '#775041', l: '#986e53', g: '#d8a05e' }
+  c.save()
+  c.rotate(tilt)
+  box(-2, 0, 5, 14, leather.o)
+  box(-1, 0, 3, 14, leather.m)
+  box(-1, 0, 1, 14, leather.d)
+  box(1, 0, 1, 9, leather.l)
+  pixels(-1, 14, ['ogo', '.o.'], leather)
+  c.restore()
+
+  pixels(
+    -3,
+    -2,
+    ['.ooooo.', 'odmmllo', 'omllllo', 'odmmmoo', 'oodgodo', 'odooomo', 'odmmmmo', 'odmmmoo', '.ooooo.'],
+    leather,
+  )
+  c.restore()
+}
+
+// Project the left hip separately from the mirrored art. In right profile
+// the dress hides the sheath. The pouch sits just below the moving belt.
+function dressGear(c: Ctx, { facing }: Pose, index: number) {
+  if (facing === 2) return
+  if (facing < 0) c.scale(-1, 1)
+  const height = index === 10 ? 113 : index === 11 ? 115 : index === 19 ? 129 : 126
+  if (Math.abs(facing) >= 3) scabbard(c, facing === -3 ? -12 : -21, height, 0.14)
+  else if (facing === -2) scabbard(c, 3, height + (index === 18 || index === 1 ? 11 : 0), -0.36)
+  else scabbard(c, facing === -1 ? 11 : 21, height, -0.13)
+}
+
+export function drawFullBody(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Pose) {
   const { clip, facing, frame } = pose
   const [index, torso] = poseCells(model, pose)
   const moving = clip === 'walk' || clip === 'run'
@@ -202,6 +230,12 @@ export function drawFullBody(
     part(index, 0, hem)
     part(index, hem, frameHeight, -1)
   } else part(index, 0, frameHeight)
+  if (model === 'Yumi') drawPins(c, index, facing)
+  if (
+    (model === 'Yumi' || model === 'Saori') &&
+    (moving || clip === 'idle' || clip === 'offer' || clip === 'hit')
+  )
+    dressGear(c, pose, index)
   if (model === 'Akane' && (clip === 'idle' || moving)) closedSmile(c, index)
   c.restore()
 }

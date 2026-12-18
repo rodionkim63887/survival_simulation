@@ -1,3 +1,4 @@
+import { pinShade } from './hairpins.ts'
 import { random, type Identity } from '../../sim/model.ts'
 import { frameWidth, frameHeight, columns } from './fullBody.ts'
 import { modelFor } from './motion.ts'
@@ -53,16 +54,6 @@ export type Sheet = 'poses' | 'face' | 'rest'
 // in source-cell coordinates. Everything outside these boundaries keeps
 // its original shading unless it matches the olive fabric below.
 // prettier-ignore
-const braids = [
-  // Front, profile, back, idle, stride, sword.
-  [0,0,160,0,160,69,106,69,101,98,92,98,90,75,100,66,100,51,90,40,88,30,75,30,70,41,62,52,65,66,74,74,71,99,65,99,61,90,58,71,0,71],
-  [0,0,160,0,160,106,94,106,92,82,83,78,79,85,73,102,68,101,69,82,70,73,74,51,63,44,55,33,55,48,49,60,0,60],
-  [0,0,160,0,160,76,106,76,103,96,102,116,88,116,89,79,86,73,75,73,72,79,72,116,58,116,58,82,0,82],
-  [0,0,160,0,160,72,106,72,102,100,94,100,91,73,102,66,103,50,94,44,92,33,82,33,73,47,67,53,71,67,76,74,75,99,68,99,60,71,0,71],
-  [0,0,160,0,160,85,106,85,108,68,109,44,100,33,88,48,82,52,85,65,87,77,88,95,82,94,79,80,72,77,64,88,53,108,40,108,0,98],
-  [0,0,160,0,160,80,109,80,108,64,106,45,96,34,87,47,78,52,80,64,82,77,83,95,78,95,75,80,68,78,62,92,51,106,38,106,0,98],
-]
-// prettier-ignore
 const seatedBraids = [
   [0,0,128,0,128,110,98,104,91,96,89,83,85,69,79,66,85,57,83,53,75,49,72,37,60,37,56,49,47,54,51,66,44,71,36,88,33,104,0,104],
   [0,0,128,0,128,68,87,68,92,60,92,40,82,37,76,50,60,56,62,66,50,65,41,78,35,95,33,103,0,103],
@@ -93,19 +84,7 @@ function saoriHair(sheet: Sheet, cell: number, x: number, y: number) {
     if (y > 276 && y < 336 && ((x > 116 && x < 139) || (x > 377 && x < 400))) return false
     return inside(x, y, portraitHair)
   }
-  if (sheet === 'rest') return inside(x, y, seatedBraids[cell])
-  if (y > 116) return false
-  if (cell === 1 && x >= 84 && x <= 92 && y >= 51 && y <= 63) return false
-  if (
-    y > 52 &&
-    y < 65 &&
-    ((cell === 0 && ((x >= 57 && x < 62) || (x >= 104 && x < 109))) ||
-      (cell === 3 && ((x > 55 && x < 63) || (x > 104 && x < 111))) ||
-      (cell === 4 && x >= 68 && x <= 74) ||
-      (cell === 5 && x >= 64 && x <= 70))
-  )
-    return false
-  return inside(x, y, braids[cell])
+  return inside(x, y, seatedBraids[cell])
 }
 
 // The last row of the head in each whole drawing, including the beard.
@@ -357,6 +336,71 @@ function akaneMaterial(sheet: Sheet, x: number, y: number, r: number, g: number,
   return red && row > 78 && row < 151 ? -1 : 0
 }
 
+// The bob and dress share plum shadows. Protect the irises in each
+// drawing, including the two lowered heads in the picking poses.
+// prettier-ignore
+const yumiEyes = [
+  [139,65], [141,65], [139,61], [108,64,132], [123,64,141], [149,66],
+  [132,69], [113,76,132], [139,65], [], [], [152,67],
+  [108,65,133], [109,67,135], [133,70,156], [], [], [],
+  [140,64], [148,71], [124,64,143], [164,98,182], [125,65,144], [127,64,146],
+  [168,99,186], [132,64,151], [],
+]
+
+// Lower edge of Saori's hair, including the two braids. Skin and blonde
+// highlights overlap in hue, especially around the ear and in the picking poses.
+// prettier-ignore
+const saoriLocks = [
+ [40,79,83,80,70,134,85,134,92,106,106,85,115,89,128,112,136,112,132,90,105,79,102,69,120,64,134,37,141,44,144,64,170,64],
+ [40,74,99,85,89,130,99,130,108,99,116,85,129,100,139,112,142,104,130,83,114,76,110,66,130,58,142,35,151,46,151,70,170,70],
+ [40,78,102,84,109,110,109,142,122,142,126,113,121,93,131,96,137,86,121,76,120,64,135,58,143,35,150,47,151,63,170,63],
+ [40,95,91,93,97,134,111,134,110,85,100,78,99,61,110,49,113,36,126,36,131,52,141,61,140,77,130,85,129,134,143,134,149,95,200,95],
+ [40,85,100,87,111,103,111,135,125,135,123,85,113,78,111,64,125,58,138,35,147,42,150,63,149,78,136,85,143,102,145,133,157,133,152,103,151,91,200,80],
+ [40,82,91,87,89,137,106,137,111,94,115,97,117,136,130,136,132,93,146,105,152,107,146,88,138,83,146,57,150,41,158,44,158,64,180,64],
+ [40,88,95,97,106,125,120,124,121,92,107,80,104,73,122,69,131,41,142,43,147,56,143,86,160,86,160,35],
+ [40,93,72,94,75,142,87,142,93,102,82,86,80,79,99,75,111,47,118,49,123,63,121,91,140,91,140,42],
+ [40,86,110,89,121,116,132,116,128,86,115,77,114,71,128,68,142,39,152,43,157,56,157,80,150,89,152,132,160,136,159,100,151,89,190,77],
+ [40,80,94,83,95,131,110,131,112,83,128,83,130,131,146,131,146,87,200,78],
+ [40,76,94,82,95,124,110,124,112,79,130,79,132,124,149,124,147,78,200,70],
+ [40,112,70,119,85,112,98,92,101,122,116,122,119,95,137,83,133,70,148,58,154,44,161,51,161,70,185,70],
+ [40,86,92,85,101,124,112,124,112,82,101,77,100,60,111,48,115,38,126,38,130,49,141,61,140,76,129,82,132,125,145,125,146,86,200,85],
+ [40,83,97,82,102,138,113,138,111,79,100,72,99,57,111,47,116,37,126,37,133,50,141,56,139,72,131,80,134,139,145,139,139,87,200,84],
+ [40,110,77,107,99,88,111,85,114,104,124,104,123,81,109,71,108,69,127,62,139,40,151,47,157,63,153,82,142,87,145,99,152,96,153,86,200,78],
+ [40,85,95,90,95,143,110,143,114,89,117,93,125,143,140,143,135,94,135,80,148,60,149,44,158,57,158,74,185,74],
+ [40,87,99,91,101,144,116,144,116,93,122,94,134,143,145,143,141,90,170,83],
+ [40,84,98,89,97,138,111,138,117,89,123,89,133,139,147,139,140,90,182,85],
+ [40,86,100,90,105,102,117,90,130,103,131,137,141,137,138,95,121,78,110,77,108,68,124,63,141,39,149,41,151,65,170,65],
+ [40,114,76,110,111,91,123,89,139,110,144,106,139,90,122,78,120,73,138,66,152,39,159,42,163,64,180,64],
+ [40,84,101,81,108,110,106,138,119,138,121,81,103,72,101,60,115,57,132,34,141,34,150,56,149,73,135,81,141,139,151,139,144,86,170,81],
+ [40,108,115,107,124,138,138,138,143,118,143,149,158,149,155,122,143,116,131,109,130,103,149,98,166,69,175,77,174,113,205,113],
+ [40,93,96,94,114,122,123,122,121,88,105,79,103,71,119,64,139,36,148,40,152,55,149,76,143,83,165,83],
+ [40,86,95,92,110,116,124,116,121,88,102,76,102,68,120,66,137,35,148,39,152,54,148,76,143,83,166,82],
+ [40,108,117,107,130,139,142,139,144,125,146,149,157,149,158,122,140,113,136,103,155,98,167,70,178,76,180,108,210,108],
+ [40,86,98,88,113,119,122,119,120,84,105,76,102,70,120,64,138,36,149,39,154,54,150,81,161,81],
+ [40,86,99,90,112,151,127,151,126,92,106,75,104,69,124,64,139,36,148,36,151,54,148,69,175,69],
+].map(edge => [40,0,...edge,210,0])
+
+function dressMaterial(model: 'Yumi' | 'Saori', x: number, y: number, r: number, g: number, b: number) {
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  const px = x % frameWidth,
+    py = y % frameHeight
+  const kneeling = index === 21 || index === 24
+  if (model === 'Yumi') {
+    if (b <= g + 3 || r <= g + 5) return 0
+    const [first, row, second] = yumiEyes[index]
+    if (Math.abs(py - row) <= 9 && (Math.abs(px - first) <= 6 || Math.abs(px - second) <= 5)) return 0
+    if (py < (kneeling ? 117 : 92)) return 1
+    return py < 170 ? -1 : 0
+  }
+  const gold = g - b,
+    warm = r - g
+  if (py >= (kneeling ? 114 : 81) && py < 168 && gold > 6 && warm < gold * 0.85 && r < 181 && b < 135)
+    return -1
+  if (py > (kneeling ? 154 : 151) || gold < 4 || warm < 4 || g < 22 || b > 222) return 0
+  if (r > 216 && b > 142 && gold < 36) return 0
+  return inside(px, py, saoriLocks[index]) ? 1 : 0
+}
+
 // Position separates similarly colored materials. Within each region the
 // source hue excludes lace, leather, eyes, skin and the weapon.
 function material(model: Featured, sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
@@ -366,16 +410,15 @@ function material(model: Featured, sheet: Sheet, x: number, y: number, r: number
   if (model === 'Daisuke') return daisukeMaterial(sheet, x, y, r, g, b)
   if (model === 'Ryota') return ryotaMaterial(sheet, x, y, r, g, b)
   if (model === 'Tatsuya') return tatsuyaMaterial(sheet, x, y, r, g, b)
+  if (sheet === 'poses') return dressMaterial(model, x, y, r, g, b)
   const face = sheet === 'face',
     rest = sheet === 'rest'
-  const cell = face ? 0 : Math.floor(x / (rest ? 128 : 160))
+  const cell = face ? 0 : Math.floor(x / 128)
   if (rest) {
     const row = y < 128 ? 'Yumi' : 'Saori'
     if (model !== row) return 0
     y %= 128
   }
-  const local = x % 160
-  if (sheet === 'poses' && cell === 5 && y >= 110 && local > Math.max(99, y - 19)) return 0
   if (model === 'Yumi') {
     if (b <= g + 3 || r <= g + 5) return 0
     if (face) {
@@ -383,37 +426,20 @@ function material(model: Featured, sheet: Sheet, x: number, y: number, r: number
       if (y > 260 && y < 340 && x > 133 && x < 328) return 0
       return 1
     }
-    if (rest) return y < (cell === 2 ? 68 : 73) ? 1 : -1
-    if (y < 81) {
-      if (y >= 47 && y <= 64 && cell !== 2) {
-        const [left, right] = [
-          [69, 90],
-          [62, 62],
-          [0, 0],
-          [72, 94],
-          [85, 103],
-          [82, 99],
-        ][cell]
-        if (Math.abs(local - left) <= 5 || Math.abs(local - right) <= 5) return 0
-      }
-      return 1
-    }
-    return y < 159 && !(y >= 106 && y <= 112) ? -1 : 0
+    return y < (cell === 2 ? 68 : 73) ? 1 : -1
   }
-  const px = face ? x : rest ? x % 128 : local
+  const px = face ? x : x % 128
   if (
-    y >= (face ? 510 : rest ? 66 : 78) &&
+    y >= (face ? 510 : 66) &&
     g - b > 7 &&
     r - g < Math.max(11, g * 0.17) &&
     g - b > (r - g) * 1.4 &&
     r < 185 &&
     b < 144
   ) {
-    if (!rest && !face && (y > 156 || (y > 104 && y < 114))) return 0
     return -1
   }
   if (g - b < 5 || r - g < 4 || g < 24 || b > 223) return 0
-  if (!face && !rest && y >= 82 && b > 150 && g - b < 39) return 0
   return saoriHair(sheet, cell, px, y) ? 1 : 0
 }
 
@@ -441,8 +467,8 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
   const mask = new Int16Array(pixels.length / 4)
   const portrait = sheet === 'face'
   const [hairMid, dressMid] = {
-    Yumi: portrait ? [78, 86] : [96, 105],
-    Saori: [196, portrait ? 112 : 135],
+    Yumi: portrait ? [78, 86] : sheet === 'poses' ? [91, 110] : [96, 105],
+    Saori: sheet === 'poses' ? [193, 117] : [196, portrait ? 112 : 135],
     Maki: [portrait ? 125 : 117, portrait ? 145 : 125],
     Kazuki: [portrait ? 77 : 82, 151],
     Akane: [portrait ? 91 : 74, portrait ? 81 : 95],
@@ -456,7 +482,18 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
     const r = pixels[i],
       g = pixels[i + 1],
       b = pixels[i + 2]
-    const kind = material(model, sheet, p % width, Math.floor(p / width), r, g, b)
+    const x = p % width,
+      y = Math.floor(p / width)
+    if (model === 'Yumi' && sheet !== 'face' && r > 40) {
+      const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+      const shade =
+        sheet === 'rest' ? pinShade('rest', x, y) : pinShade(index, x % frameWidth, y % frameHeight)
+      if (shade) {
+        mask[p] = shade
+        continue
+      }
+    }
+    const kind = material(model, sheet, x, y, r, g, b)
     if (!kind) continue
     const value = (r + 2 * g + b) / 4
     if (value < 34) continue

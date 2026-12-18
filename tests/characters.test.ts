@@ -27,10 +27,7 @@ test('reference models retain their own names and weapons across IDs', () => {
     for (const portrait of [false, true]) {
       const file = model + (portrait ? '-face' : '') + '.png'
       const png = readFileSync(new URL('../src/view/characters/assets/' + file, import.meta.url))
-      assert.deepEqual(
-        [png.readUInt32BE(16), png.readUInt32BE(20)],
-        portrait ? [512, 600] : model === 'yumi' || model === 'saori' ? [960, 192] : [2160, 624],
-      )
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], portrait ? [512, 600] : [2160, 624])
     }
 })
 test('villagers share the models for their sex even without a namesake in the roster', () => {

@@ -1,7 +1,7 @@
 import { dyeMask, tint, type Palette, type Sheet } from './palette.ts'
 import { surface } from '../art.ts'
 import type { Model, Pose } from './motion.ts'
-import { frameWidth, frameHeight, cellOrigin, poseCells, usesFullBody } from './fullBody.ts'
+import { frameWidth, frameHeight, cellOrigin, poseCells } from './fullBody.ts'
 export type Featured = Exclude<Model, 'Traveler'>
 type Art = Record<'face' | 'rest', (colors: Palette) => CanvasImageSource> & {
   poses: (colors: Palette, pose: Pose) => CanvasImageSource
@@ -38,7 +38,7 @@ export function variants(model: Featured, kind: Sheet, source: HTMLImageElement)
     // A full 27-pose sheet costs over 5 MiB per palette. Only prepare
     // the requested cells on the shared canvas. MapView immediately copies
     // it into its bounded sprite cache before rendering the next villager.
-    if (usesFullBody(model) && kind === 'poses' && pose) {
+    if (kind === 'poses' && pose) {
       for (const index of poseCells(model, pose)) {
         const { x, y } = cellOrigin(index)
         for (let row = y; row < y + frameHeight; row++) {

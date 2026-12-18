@@ -9,7 +9,7 @@ import type { Pose } from '../src/view/characters/motion.ts'
 const directions = [0, 1, 2, 3, 4, -3, -2, -1] as const
 
 // Track canvas transforms so the gear and joins are tested in screen space.
-function slices(model: Featured, pose: Pose, sheaths: number[] = []) {
+function slices(model: Featured, pose: Pose, sheaths: number[] = [], pins: number[] = []) {
   let origin = 0,
     horizontal = 1,
     y = 0,
@@ -66,7 +66,10 @@ function slices(model: Featured, pose: Pose, sheaths: number[] = []) {
     lineTo() {},
     quadraticCurveTo() {},
     bezierCurveTo() {},
-    stroke() {},
+    strokeStyle: '',
+    stroke() {
+      if (this.strokeStyle === '#fff1d4') pins.push(origin - cell.footX)
+    },
     closePath() {},
     clip() {},
     fillRect() {},
@@ -92,19 +95,6 @@ test('rest uses complete seated drawings and keeps the ground contact fixed duri
       assert.equal(a.end, b.end)
       assert.notEqual(a.start, b.start)
     }
-})
-
-test('boots meet the moving hem on every walk and run frame', () => {
-  for (const model of ['Yumi', 'Saori'] as const)
-    for (const facing of directions)
-      for (const clip of ['walk', 'run'] as const)
-        for (let frame = 0; frame < 4; frame++) {
-          const parts = slices(model, { clip, frame, facing })
-          const hem = parts.find((p) => p.top < 100 && p.bottom >= 165)!
-          const boots = parts.filter((p) => p.top >= 165)
-          assert.equal(boots.filter((p) => Math.abs(p.start - hem.end) < 0.001).length, 2)
-          assert.ok(Math.abs(Math.max(...boots.map((p) => p.end)) - cell.footY) < 0.001)
-        }
 })
 
 for (const model of ['Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki', 'Akane'] as const) {
@@ -133,7 +123,18 @@ for (const model of ['Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki', 'Akane'] a
       assert.notEqual(poses[0].start, poses[1].start)
     }
   })
+}
 
+for (const model of [
+  'Yumi',
+  'Saori',
+  'Tatsuya',
+  'Ryota',
+  'Daisuke',
+  'Maki',
+  'Kazuki',
+  'Akane',
+] as const) {
   test(model + ' keeps interaction cells intact and uses three attack poses in every direction', () => {
     for (const facing of directions) {
       const frames = (clip: Pose['clip'], count = 2) =>
@@ -151,8 +152,10 @@ for (const model of ['Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki', 'Akane'] a
       const guard = Math.abs(facing) >= 3 ? 15 : 6
       assert.deepEqual(frames('attack', 4), [guard, guard, guard + 1, guard + 2])
       assert.deepEqual(frames('guard'), [guard, guard])
-      assert.equal(frames('gather')[1], frames('eat')[0])
-      assert.equal(frames('fill')[1], frames('drink')[0])
+      assert.deepEqual(frames('gather'), [21, 22])
+      assert.deepEqual(frames('eat'), [22, 23])
+      assert.deepEqual(frames('fill'), [24, 25])
+      assert.deepEqual(frames('drink'), [25, 26])
     }
   })
 }
@@ -191,6 +194,45 @@ test('straps stay on the left shoulder while feet alternate in all eight directi
       }
 })
 
+test('Yumi’s clips stay on the left temple when her body turns', () => {
+  for (const facing of directions)
+    for (const clip of ['idle', 'walk', 'run', 'rest'] as const)
+      for (let frame = 0; frame < (clip === 'walk' || clip === 'run' ? 4 : 2); frame++) {
+        const pins: number[] = []
+        slices('Yumi', { clip, facing, frame }, [], pins)
+        // Straight ahead keeps the original pair in the drawing.
+        // The seated rear diagonals use a straight-back drawing.
+        const visible =
+          facing === 1 || facing === -1 || facing === -2 || (facing === -3 && clip !== 'rest')
+        assert.equal(pins.length, visible ? 2 : 0)
+        if (facing === 1 || facing === -1) for (const x of pins) assert.ok(x > 0)
+      }
+})
+
+test('Yumi’s sword poses only show clips when the left temple faces the camera', () => {
+  for (const facing of directions)
+    for (const clip of ['guard', 'attack'] as const)
+      for (let frame = 0; frame < (clip === 'attack' ? 4 : 2); frame++) {
+        const pins: number[] = []
+        slices('Yumi', { clip, facing, frame }, [], pins)
+        assert.equal(pins.length, facing < 0 ? 2 : 0)
+      }
+})
+
+test('Yumi’s clips track the ear through a left-facing sword swing', () => {
+  // Ear centers measured from the unmirrored guard, thrust and recovery art.
+  const ears = [107, 107, 86, 112]
+  for (const facing of [-1, -2] as const)
+    for (const [frame, ear] of ears.entries()) {
+      const pins: number[] = []
+      slices('Yumi', { clip: 'attack', frame, facing }, [], pins)
+      const windup = frame === 1 ? 4 : 0
+      const earX = cell.footX - ear + windup
+      assert.equal(pins.length, 2)
+      for (const x of pins) assert.ok(x <= earX && earX - x <= 3)
+    }
+})
+
 test('sheathed swords stay on the left hip through turns, long strides and stops', () => {
   for (const model of ['Yumi', 'Saori'] as const)
     for (const facing of directions)
@@ -198,23 +240,17 @@ test('sheathed swords stay on the left hip through turns, long strides and stops
         for (let frame = 0; frame < (clip === 'idle' ? 2 : 4); frame++) {
           const hips: number[] = []
           const parts = slices(model, { clip, facing, frame }, hips)
-          const profile = parts.some(
-            (p) => Math.floor(p.x / 160) === 1 && p.top < 100 && p.bottom >= 165,
-          )
-          if (profile) {
-            // Original left profile includes a scabbard. Only the right profile covers it.
-            assert.equal(
-              parts.some((p) => Math.floor(p.x / 160) === 2 && p.top === 109),
-              facing === 2,
-            )
-            assert.equal(hips.length, 0)
-          } else if (facing === 2) assert.equal(hips.length, 0)
+          // Complete drawings except for the alternating rear foot.
+          if (facing !== 4 || frame !== 3) {
+            assert.equal(parts.length, 1)
+            assert.equal(parts[0].bottom - parts[0].top, cell.height)
+          }
+          if (facing === 2) assert.equal(hips.length, 0)
           else {
             assert.equal(hips.length, 1)
             const side = hips[0] - cell.footX
             if (Math.abs(facing) >= 3) assert.ok(side < 0)
-            else if (facing === -2 || (facing === -1 && frame % 2 && clip !== 'idle'))
-              assert.ok(Math.abs(side) < 6)
+            else if (facing === -2) assert.ok(Math.abs(side) < 6)
             else assert.ok(side > 0)
           }
         }
