@@ -1,3 +1,4 @@
+import { drawSleep, sleepTrail } from '../src/view/characters/sleep.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -59,8 +60,8 @@ test('rest uses complete seated drawings and keeps the ground contact fixed duri
         const parts = slices(model, { clip: 'rest', frame, facing })
         assert.equal(parts.length, 1)
         const [pose] = parts
-        assert.equal(pose.top, model === 'Yumi' ? 0 : 128)
-        assert.equal(pose.x, 128 * (facing === 0 ? 0 : Math.abs(facing) < 3 ? 1 : 2))
+        assert.equal(pose.top, model === 'Yumi' ? 0 : 64)
+        assert.equal(pose.x, 64 * (facing === 0 ? 0 : Math.abs(facing) < 3 ? 1 : 2))
         return pose
       })
       assert.equal(a.end, b.end)
@@ -79,4 +80,31 @@ test('boots meet the moving hem on every walk and run frame', () => {
           assert.equal(boots.filter((p) => Math.abs(p.start - hem.end) < 0.001).length, 2)
           assert.ok(Math.abs(Math.max(...boots.map((p) => p.end)) - cell.footY) < 0.001)
         }
+})
+
+test('two narrow sleep letters animate in place and loop on either side of the character', () => {
+  function frame(time: number, side: number) {
+    const bars: number[][] = []
+    const ctx = {
+      save() {},
+      restore() {},
+      fillRect(x: number, y: number, w: number, h: number) {
+        if (w > h && this.fillStyle !== '#19203f') bars.push([x, y, w, h])
+      },
+      fillStyle: '',
+    }
+    drawSleep(ctx as unknown as CanvasRenderingContext2D, 0, 0, 1, time, side)
+    return bars
+  }
+  for (const side of [-1, 1]) {
+    const bars = frame(0, side)
+    assert.equal(bars.length, 4)
+    for (const i of [0, 2]) {
+      const [x, y, width, height] = bars[i]
+      assert.ok(width < bars[i + 1][1] - y + height)
+      assert.ok(side < 0 ? x + width <= 0 : x >= 0)
+    }
+    assert.notDeepEqual(frame(5, side), bars)
+    assert.deepEqual(frame(sleepTrail.frames, side), bars)
+  }
 })

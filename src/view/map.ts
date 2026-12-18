@@ -1,3 +1,4 @@
+import { drawSleep, sleepTrail } from './characters/sleep.ts'
 import { route } from '../sim/navigation.ts'
 import { areaRadius, foodProspect } from '../sim/foraging.ts'
 import { type Agent, type World, type Point, clamp, dist, tag, pos } from '../sim/model.ts'
@@ -307,6 +308,9 @@ export class MapView {
       }
     }
     document.querySelector<HTMLElement>('#zones')!.hidden = !overlays['Zone labels']
+    const sleepScale = clamp(s, 0.9, 2.8)
+    const trailWidth = sleepTrail.width * sleepScale
+    const trailHeight = sleepTrail.height * sleepScale
     const visible = [...w.agents]
       .sort((a, b) => a.y - b.y)
       .map((a) => {
@@ -343,6 +347,23 @@ export class MapView {
         c.restore()
       }
     }
+    // Overlay the same trail on every model, independently of cached body frames.
+    const trails: Point[] = []
+    for (const p of visible) {
+      if (p.pose.clip !== 'rest') continue
+      const y = p.y - 17 * s
+      const right = p.x + 11 * s
+      // Put the trail on the free side when characters share a shelter.
+      const crowded = trails.some(
+        (t) => Math.abs(t.y - y) < trailHeight && Math.abs(t.x - right) < trailWidth,
+      )
+      const side = right + trailWidth > camera.w || (crowded && p.x > 11 * s + trailWidth) ? -1 : 1
+      const x = p.x + side * 11 * s
+      const time = this.reducedMotion.matches ? 0 : w.tick + p.a.id * 7
+      drawSleep(c, x, y, sleepScale, time, side)
+      trails.push({ x: side === 1 ? x : x - trailWidth, y })
+      p.height = Math.max(p.height, 17 * s + trailHeight)
+    }
     c.imageSmoothingEnabled = false
     c.font = '800 11px "Nunito Sans Variable",sans-serif'
     c.textAlign = 'center'
@@ -350,14 +371,13 @@ export class MapView {
     for (const { a, x, y, highlight, height } of visible.sort(
       (a, b) => Number(b.highlight) - Number(a.highlight),
     )) {
-      if (highlight || overlays.Names || overlays['Individual IDs'] || a.plan.action === 'Rest') {
-        const txt =
-          [
-            highlight || overlays.Names ? a.name : '',
-            highlight || overlays['Individual IDs'] ? tag(a.id) : '',
-          ]
-            .filter(Boolean)
-            .join(' ') || 'zZ'
+      if (highlight || overlays.Names || overlays['Individual IDs']) {
+        const txt = [
+          highlight || overlays.Names ? a.name : '',
+          highlight || overlays['Individual IDs'] ? tag(a.id) : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
         c.fillStyle = '#1a2434ef'
         c.beginPath()
         const width = Math.ceil(c.measureText(txt).width) + 12
@@ -371,6 +391,13 @@ export class MapView {
               t + 16 <= camera.h &&
               !labels.some(
                 (l) => Math.abs(l.top - t) < 17 && Math.abs(l.x - cx) < (width + l.width) / 2 + 1,
+              ) &&
+              !trails.some(
+                (trail) =>
+                  t < trail.y &&
+                  t + 16 > trail.y - trailHeight &&
+                  cx + width / 2 > trail.x &&
+                  cx - width / 2 < trail.x + trailWidth,
               ) &&
               !visible.some(
                 (p) =>

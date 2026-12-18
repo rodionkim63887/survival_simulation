@@ -1,3 +1,4 @@
+import { drawSleep } from './sleep.ts'
 import type { Ctx } from '../art.ts'
 import type { Agent } from '../../sim/model.ts'
 import type { Featured } from './atlas.ts'
@@ -99,9 +100,5 @@ export function face(
     }
   }
   c.restore()
-  if (rest) {
-    c.fillStyle = '#fff6cc'
-    c.font = 'bold 34px monospace'
-    c.fillText('Z', 215, 45 - 5 * beat(6))
-  }
+  if (rest) drawSleep(c, 183, 87, 3.1, time)
 }

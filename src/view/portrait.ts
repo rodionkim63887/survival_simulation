@@ -1,3 +1,4 @@
+import { drawSleep } from './characters/sleep.ts'
 import { artwork } from './characters/atlas.ts'
 import { modelFor } from './characters/motion.ts'
 import { face } from './characters/face.ts'
@@ -249,7 +250,7 @@ export function drawPortrait(c: Ctx, a: Agent, tick: number, still = false) {
       )
   }
   c.restore()
-  if (sleep) pixels(37, 4 - beat(5), ['wwwwww', '....ww', '...ww.', '..ww..', '.ww...', 'wwwwww'], ink)
+  if (sleep) drawSleep(c, 34, 17, 0.6, time)
   if (friendly)
     pixels(38, 4 - beat(3), ['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], {
       w,

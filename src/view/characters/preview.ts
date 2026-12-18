@@ -1,3 +1,4 @@
+import { drawSleep, sleepTrail } from './sleep.ts'
 import type { Identity } from '../../sim/model.ts'
 import { pen, surface, tree } from '../art.ts'
 import { modelFor, weapons, type Clip, type Pose } from './motion.ts'
@@ -21,7 +22,7 @@ const clips: Record<Clip, [string, number, number]> = {
   attack: ['Attack', 4, 205],
   guard: ['Defend', 2, 380],
   hit: ['Recoil', 2, 290],
-  rest: ['Rest', 2, 740],
+  rest: ['Rest', sleepTrail.frames, 100],
   gather: ['Gather', 2, 440],
   fill: ['Fill bottle', 2, 440],
   eat: ['Eat', 2, 500],
@@ -93,7 +94,9 @@ export function preview(
     toggle.textContent = playing ? 'Pause' : 'Play'
     canvas.setAttribute('aria-label', [a.name, directions[direction], name, frame + 1].join(' · '))
     ctx.drawImage(background, 0, 0, 320, 208)
-    ctx.drawImage(sprite({ facing: angles[direction], clip, frame }), 160 - cell.footX, 0)
+    const bodyFrame = clip === 'rest' ? Math.floor((frame * 2) / count) : frame
+    ctx.drawImage(sprite({ facing: angles[direction], clip, frame: bodyFrame }), 160 - cell.footX, 0)
+    if (clip === 'rest') drawSleep(ctx, 202, 107, 2.4, frame)
     if (playing)
       timer = window.setTimeout(() => {
         frame = (frame + 1) % count

@@ -1,6 +1,6 @@
 import { pen, type Ctx } from '../art.ts'
 import { weapons, type Pose } from './motion.ts'
-import type { Featured } from './atlas.ts'
+import { restCell, type Featured } from './atlas.ts'
 
 // Both reference strips share the same registration. Foot anchors never move as
 // animation cells change. Leave room on either side for extended weapons.
@@ -51,11 +51,18 @@ function sword(c: Ctx, model: Featured, angle: number) {
 function seated(c: Ctx, sheet: CanvasImageSource, model: Featured, angle: number, frame: number) {
   const column = angle === 0 ? 0 : angle <= 2 ? 1 : 2
   const height = 128 - 2 * frame
-  c.drawImage(sheet, column * 128, model === 'Yumi' ? 0 : 128, 128, 128, -64, 1 - height, 128, height)
-  const { pixels } = pen(c)
-  pixels(40, -110 - frame * 5, ['wwwwww', '....ww', '...ww.', '..ww..', '.ww...', 'wwwwww'], {
-    w: '#ffffff',
-  })
+  c.imageSmoothingEnabled = false
+  c.drawImage(
+    sheet,
+    column * restCell,
+    model === 'Yumi' ? 0 : restCell,
+    restCell,
+    restCell,
+    -64,
+    1 - height,
+    128,
+    height,
+  )
 }
 
 // Trace the inside edge of the original sword. This keeps the knuckles,
