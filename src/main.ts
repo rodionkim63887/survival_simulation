@@ -1,4 +1,5 @@
 import { filterEvents, eventLogText } from './view/log.ts'
+import { rosterRows, type Roster } from './view/roster.ts'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/space-grotesk'
 import './style.css'
@@ -12,6 +13,7 @@ import {
   Settings2,
   Sun,
   ChevronUp,
+  ChevronRight,
   ChevronDown,
   UsersRound,
   Skull,
@@ -47,6 +49,7 @@ const icons = {
   settings: Settings2,
   sun: Sun,
   up: ChevronUp,
+  right: ChevronRight,
   down: ChevronDown,
   users: UsersRound,
   skull: Skull,
@@ -248,9 +251,16 @@ click('#layers', () => {
 document.addEventListener('pointerdown', (e) => {
   if (!(e.target as Element).closest('#options,#layers')) $('#options').hidden = true
 })
+let category = '',
+  term = ''
+try {
+  category = localStorage.getItem('kinfield.eventCategory') ?? ''
+  term = localStorage.getItem('kinfield.eventSearch') ?? ''
+} catch {
+  // The filters still work in memory if browser storage is disabled.
+}
 function log() {
-  const category = $<HTMLSelectElement>('#filter select').value
-  const term = $<HTMLInputElement>('#search').value.trim()
+  $('#clearLog').hidden = !category && !term
   const events = filterEvents(w.events, category, term)
   const button = $<HTMLButtonElement>('#download')
   button.disabled = events.length === 0
@@ -283,9 +293,30 @@ function log() {
     if (end) content.append(more)
   }
   more.onclick = append
-  append()
+  if (category === 'Death' && !term && !events.length) {
+    content.innerHTML = '<p>No deaths have occurred in this run.</p>'
+  } else append()
 }
-function open(name: string) {
+function showRoster(list: Roster, content: HTMLElement) {
+  dialog.dataset.roster = list
+  const count = list === 'Living' ? w.agents.length : w.roster.length - w.agents.length
+  $('dialog h2').textContent = list + ' characters · ' + count
+  content.innerHTML = rosterRows(w, list)
+  for (const avatar of content.querySelectorAll<HTMLCanvasElement>('[data-avatar]')) {
+    avatar.getContext('2d')!.drawImage(view.sprite(Number(avatar.dataset.avatar)), 0, 0)
+  }
+  for (const row of content.querySelectorAll<HTMLButtonElement>('[data-person]')) {
+    row.querySelector('.activity')!.append(createElement(ChevronRight))
+    row.onclick = () => {
+      const a = w.agents.find((agent) => agent.id === Number(row.dataset.person))
+      if (!a) return
+      dialog.close()
+      select(a)
+      $('#follow').click()
+    }
+  }
+}
+function open(name: 'Settings' | 'Statistics' | 'Event log' | Roster) {
   modal = name
   resume = running
   if (name !== 'Statistics') run(false)
@@ -294,8 +325,12 @@ function open(name: string) {
     filter = $('#filter'),
     content = $('#content')
   footer.hidden = true
+  delete dialog.dataset.roster
+  filter.oninput = null
   filter.innerHTML = ''
-  if (name === 'Statistics') {
+  if (name === 'Living' || name === 'Dead') {
+    showRoster(name, content)
+  } else if (name === 'Statistics') {
     content.innerHTML = charts(w, history)
     filter.innerHTML = '<button id="live"></button><small>Simulation playback</small>'
     const live = $('#live')
@@ -314,12 +349,32 @@ function open(name: string) {
       ['World', 'Social', 'Sharing', 'Combat', 'Theft', 'Violation', 'Learning', 'Death']
         .map((c) => '<option>' + c + '</option>')
         .join('') +
-      '</select><input id="search" placeholder="Search by name, #ID or event" aria-label="Search events">'
+      '</select><input type="search" id="search" placeholder="Search by name, #ID or event" aria-label="Search events"><button id="clearLog">Clear</button>'
     footer.hidden = false
     footer.innerHTML =
       '<small id="matches" aria-live="polite"></small><button class="primary" id="download">Download TXT</button>'
     $('#download').prepend(createElement(Download))
-    filter.oninput = log
+    const type = $<HTMLSelectElement>('#filter select')
+    const search = $<HTMLInputElement>('#search')
+    type.value = category
+    if (type.selectedIndex < 0) type.value = category = ''
+    search.value = term
+    const updateLog = () => {
+      category = type.value
+      term = search.value.trim()
+      try {
+        localStorage.setItem('kinfield.eventCategory', category)
+        localStorage.setItem('kinfield.eventSearch', term)
+      } catch {
+        // Keep the in-memory selection when storage is unavailable.
+      }
+      log()
+    }
+    click('#clearLog', () => {
+      type.value = search.value = ''
+      updateLog()
+    })
+    filter.oninput = updateLog
     log()
   } else {
     content.innerHTML = settings(w)
@@ -344,6 +399,8 @@ function open(name: string) {
 }
 click('#statistics', () => open('Statistics'))
 click('#events', () => open('Event log'))
+click('#living', () => open('Living'))
+click('#dead', () => open('Dead'))
 click('#settings', () => open('Settings'))
 click('#seed', () => {
   open('Settings')

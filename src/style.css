@@ -214,7 +214,7 @@ time {
   padding: 9px 16px 11px;
   border-top: 1px solid var(--border);
 }
-#totals div {
+#totals > * {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -233,8 +233,25 @@ time {
   color: var(--mint);
   stroke-width: 2.3;
 }
-#totals div:nth-child(2) svg {
+#totals button {
+  width: calc(100% + 16px);
+  padding: 0 8px;
+  margin: 0 -8px;
+  font-weight: inherit;
+  justify-content: flex-start;
+}
+#dead svg {
   color: #bbc3d3;
+}
+#totals button svg:nth-of-type(2) {
+  margin-left: -6px;
+  width: 13px;
+  opacity: 0.7;
+}
+#totals button:hover svg,
+#totals button:focus-visible svg {
+  color: var(--mint);
+  opacity: 1;
 }
 #totals div:nth-child(3) svg {
   color: #ff877e;
@@ -641,7 +658,7 @@ p {
   #totals {
     padding: 7px 10px;
   }
-  #totals div {
+  #totals > * {
     height: 28px;
     font-size: 13px;
   }
@@ -832,4 +849,93 @@ main:has(aside:not([hidden])) .zoom {
 }
 #download:hover {
   background: #96facf;
+}
+
+dialog[data-roster] {
+  width: min(550px, 95vw);
+}
+dialog[data-roster='Dead'] {
+  width: min(420px, 95vw);
+}
+dialog[data-roster] article {
+  padding: 0 14px 12px;
+}
+dialog[data-roster] article p {
+  margin: 22px 8px 10px;
+}
+.roster-row {
+  display: grid;
+  grid-template-columns: 1.25fr 0.6fr 1.25fr;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  min-height: 49px;
+  align-items: center;
+  padding: 5px 8px;
+  gap: 8px;
+  font-size: 14px;
+  white-space: normal;
+}
+[data-roster='Dead'] .roster-row {
+  grid-template-columns: 1fr 1fr;
+}
+[data-roster='Dead'] .roster-row > :last-child {
+  text-align: right;
+}
+.roster-row.columns {
+  position: sticky;
+  top: 0;
+  background: var(--dark);
+  color: var(--sub);
+  min-height: 38px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 750;
+}
+.identity,
+.activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.identity {
+  font-weight: 800;
+}
+.identity canvas {
+  width: 30px;
+  height: 35px;
+  image-rendering: pixelated;
+  touch-action: auto;
+}
+.activity {
+  justify-content: space-between;
+  font-weight: 600;
+  color: #d6dce6;
+}
+.activity svg {
+  color: var(--sub);
+  width: 15px;
+  flex-shrink: 0;
+}
+.vital {
+  color: var(--mint);
+}
+.vital.fair {
+  color: #ffcb70;
+}
+.vital.low {
+  color: #ff877e;
+}
+@media (max-width: 480px) {
+  .roster-row {
+    font-size: 13px;
+    padding-inline: 3px;
+    gap: 6px;
+  }
+  .identity small {
+    display: block;
+  }
+  .activity svg {
+    display: none;
+  }
 }

@@ -1,4 +1,5 @@
 export const DT = 0.1
+export const serving = 0.49
 export const alarmDuration = 26
 export const defaults = {
   seed: 48291,
@@ -81,7 +82,7 @@ export type Plan = {
 export type Cause = 'Starvation' | 'Dehydration' | 'Injury'
 export type Category =
   'World' | 'Combat' | 'Death' | 'Sharing' | 'Social' | 'Theft' | 'Violation' | 'Learning'
-export type Event = { tick: number; category: Category; text: string; ids: number[] }
+export type Event = { tick: number; category: Category; text: string; ids: number[]; cause?: Cause }
 export type Identity = { id: number; name: string; sex: 'Female' | 'Male' }
 export type Agent = Point &
   Identity & {
@@ -145,6 +146,7 @@ export type World = {
 }
 export const clamp = (x: number, min = 0, max = 1) => Math.max(min, Math.min(max, x))
 export const partnerSpacing = (a: Agent) => clamp(a.radius * 0.29, 29, 58)
+export const walkingSpeed = (a: Agent) => a.speed * (0.51 + 0.32 * a.energy + 0.17 * a.health)
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const pos = ({ x, y }: Point): Point => ({ x, y })
 export const tag = (id: number) => '#' + String(id).padStart(2, '0')
@@ -161,7 +163,8 @@ export function random(seed: number) {
   }
 }
 export function record(w: World, category: Category, text: string, ...people: Agent[]) {
-  const event = { tick: w.tick, category, text: withNames(w, text), ids: people.map((a) => a.id) }
+  const event: Event = { tick: w.tick, category, text: withNames(w, text), ids: people.map((a) => a.id) }
+  if (category === 'Death') event.cause = people[0].cause
   w.events.push(event)
   for (const a of people) {
     a.recent.unshift(event)

@@ -8,6 +8,8 @@ import {
   pos,
   tag,
   partnerSpacing,
+  serving,
+  walkingSpeed,
 } from './model.ts'
 import { dryTarget, travelDistance } from './navigation.ts'
 import { type Sight, reliability } from './perception.ts'
@@ -27,6 +29,7 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
     target?: Point,
     other?: number,
     item?: Plan['item'],
+    context = '',
   ) {
     const cost = target ? risk(target) * t.carefulness * 0.32 : 0
     const momentum = action === a.plan.action && other === a.plan.other && a.moving ? 0.09 : 0
@@ -40,7 +43,8 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
       ' · inertia +' +
       momentum.toFixed(3) +
       ' · noise +' +
-      jitter.toFixed(3)
+      jitter.toFixed(3) +
+      context
     options.push({ action, score, breakdown, why, target: target && pos(target), other, item })
   }
   function destination(away?: Point) {
@@ -111,27 +115,36 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
     if (stock > 0)
       offer(
         'Consume',
-        need ** 2 * 2.65,
+        // Avoid wasting most of a serving when supplies are scarce.
+        3.6 * need ** 2 * clamp((need - serving + 0.13) / 0.13),
         'Low ' + (item === 'food' ? 'food satisfaction' : 'hydration'),
         undefined,
         undefined,
         item,
       )
     if (stock >= s.capacity) continue
-    const drive = (need ** 2 * 1.95) / (stock ? 4 : 1) + (stock ? 0.04 : 0.16)
-    if (available)
+    const space = 1 - stock / s.capacity
+    if (available) {
       offer(
         'Collect',
-        drive + 0.32 - 0.09 * stock,
-        'Nearby ' + item + ' and free capacity',
+        0.96 + 0.25 * space + (stock ? 0 : 2.4 * need ** 2),
+        'Stock up on ' + item + ' · carrying ' + stock + '/' + s.capacity,
         undefined,
         undefined,
         item,
       )
-    else
+    } else {
+      // Budget for reaching a source, including the extra uncertainty of
+      // scouting for food. Carried servings buy time for other activities.
+      const distance = m ? travelDistance(s, a, m) : 3 * a.radius
+      const travelLoss = (s.depletion[item] * distance) / walkingSpeed(a)
+      const projected = clamp(need + travelLoss - serving * stock)
+      const opportunity = m ? clamp(1 - distance / 240) : 0
+      const reserve = 0.08 + 0.23 * space + (stock ? 0 : 0.13) + 0.45 * opportunity
+      const drive = reserve + 2.1 * projected ** 2 + (stock ? 0 : 0.32 * need ** 2)
       offer(
         item === 'food' ? 'Search for food' : 'Search for water',
-        drive + (m ? 0.105 : 0),
+        drive,
         m === s.bank
           ? 'Known riverbank'
           : m
@@ -143,7 +156,9 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
         m ?? roam,
         undefined,
         item,
+        ` · carrying ${stock}/${s.capacity} · estimated travel cost ${Math.round(travelLoss * 100)} pts`,
       )
+    }
   }
   const shelter = bestPlace('shelter')
   const tired = (1 - a.energy) ** 2 + 0.45 * (1 - a.health) + 0.31 * a.discomfort
@@ -227,7 +242,11 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
         if (a.bag[item] && b.bag[item] < s.capacity && b[item] < 0.66)
           offer(
             'Share resources',
-            interest + (1 - b[item]) * (0.64 * t.generosity + (ally ? 0.31 : 0)) - 0.24 * (1 - a[item]),
+            interest +
+              (1 - b[item]) * (0.64 * t.generosity + (ally ? 0.31 : 0)) -
+              0.24 * (1 - a[item]) -
+              (a.bag[item] === 1 ? 0.24 : 0) -
+              (b.bag[item] ? 0.18 : 0),
             'Neighbor needs ' + item,
             b,
             id,
@@ -236,7 +255,7 @@ export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
         if (!a.bag[item] && b.bag[item] && a[item] < 0.6)
           offer(
             'Request resources',
-            interest + (1 - a[item]) ** 2 * 1.95 + (ally ? 0.26 : 0.1),
+            interest + (1 - a[item]) ** 2 * 2.75 + (ally ? 0.38 : 0.1) + 0.32 * nearby,
             'Short of ' + item,
             b,
             id,

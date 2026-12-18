@@ -81,7 +81,8 @@ export function interact(w: World, a: Agent, b: Agent) {
       goodwill(b, a) +
       0.55 * b.traits.generosity -
       0.45 * (1 - b[item]) +
-      (b.partners.has(a.id) ? 0.18 : 0)
+      (b.partners.has(a.id) ? 0.18 : 0) -
+      (b.bag[item] === 1 ? 0.24 : 0)
     success = request ? w.rng() < chance && transfer(w, b, a, item) : transfer(w, a, b, item)
     label = 'Shared ' + item
   } else if (action === 'Share information') {

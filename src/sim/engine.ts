@@ -1,6 +1,8 @@
 import {
   alarmDuration,
   partnerSpacing,
+  serving,
+  walkingSpeed,
   type World,
   type Agent,
   type Point,
@@ -47,8 +49,7 @@ function needs(w: World, a: Agent) {
 function walk(w: World, a: Agent, p: Point, stop: number) {
   const d = dist(a, p)
   if (d <= stop && travelDistance(w, a, p) <= stop) return true
-  const pace =
-    a.speed * DT * (0.51 + 0.32 * a.energy + 0.17 * a.health) * (a.plan.action === 'Flee' ? 1.48 : 1)
+  const pace = walkingSpeed(a) * DT * (a.plan.action === 'Flee' ? 1.48 : 1)
   const next = advance(w, a, p, pace)
   a.moving = true
   if (Math.abs(next.x - a.x) > 0.5) a.facing = Math.sign(next.x - a.x)
@@ -91,7 +92,7 @@ function act(w: World, a: Agent) {
     if (w.tick - a.lastDecision < 3 || !item) return
     if (action === 'Consume' && a.bag[item]) {
       a.bag[item]--
-      a[item] = clamp(a[item] + 0.49)
+      a[item] = clamp(a[item] + serving)
       personal(w, a, 'Consumed ' + item)
     } else if (action === 'Collect' && collect(w, a, item)) personal(w, a, 'Collected ' + item)
     finish()

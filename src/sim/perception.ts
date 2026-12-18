@@ -130,5 +130,6 @@ export function observe(w: World, a: Agent) {
     width: w.width,
     height: w.height,
     capacity: w.config.capacity,
+    depletion: { food: w.config.hunger, water: w.config.thirst },
   }
 }

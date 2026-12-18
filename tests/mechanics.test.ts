@@ -367,3 +367,63 @@ test('new urgent needs and broken partnerships interrupt an ongoing regroup', ()
     if (reason === 'need') assert.equal(a.plan.action, 'Consume')
   }
 })
+
+test('well-fed individuals gather nearby plants until all food slots are full', () => {
+  const w = createWorld({ population: 1, capacity: 4, regrowth: 0 })
+  const a = w.agents[0]
+  Object.assign(a, { x: 100, y: 100, food: 1, water: 1, energy: 1, bag: { food: 0, water: 4 } })
+  w.plants = [120, 150, 180, 210, 240].map((x) => ({ x, y: 100 }))
+  initialize(w)
+  assert.equal(a.plan.action, 'Search for food')
+  run(w, 85)
+  assert.equal(a.bag.food, 4)
+  assert.equal(w.plants.length, 1)
+  assert.ok(a.food > 0.9)
+})
+test('a hydrated individual refills at the river before leaving', () => {
+  const w = createWorld({ population: 1, capacity: 5, maxPlants: 0 })
+  const a = w.agents[0]
+  Object.assign(a, {
+    x: river(w, 400) - riverWidth(w, 400) - 4,
+    y: 400,
+    food: 1,
+    water: 1,
+    energy: 1,
+    bag: { food: 5, water: 1 },
+  })
+  initialize(w)
+  assert.equal(a.plan.action, 'Collect')
+  assert.equal(a.plan.item, 'water')
+  run(w, 16)
+  assert.equal(a.bag.water, 5)
+})
+test('a longer or more costly trip increases urgency, while stored servings buy time', () => {
+  const w = createWorld({ population: 1, maxPlants: 0 })
+  const a = w.agents[0]
+  Object.assign(a, { x: 300, y: 200, water: 0.76, food: 1, energy: 1, bag: { food: 3, water: 0 } })
+  const score = () => {
+    decide(w, a)
+    return a.choices.find((p) => p.action === 'Search for water')!.score
+  }
+  const normal = score()
+  assert.equal(a.plan.action, 'Search for water')
+  w.config.thirst *= 2
+  const faster = score()
+  assert.ok(faster > normal)
+  a.bag.water = 1
+  assert.ok(score() < faster)
+})
+test('an immediate survival need beats filling the last available slot', () => {
+  const w = createWorld({ population: 1, maxPlants: 0 })
+  const a = w.agents[0]
+  Object.assign(a, {
+    x: river(w, 400) - riverWidth(w, 400) - 4,
+    y: 400,
+    food: 0.04,
+    water: 1,
+    bag: { food: 1, water: 2 },
+  })
+  initialize(w)
+  assert.equal(a.plan.action, 'Consume')
+  assert.equal(a.plan.item, 'food')
+})
