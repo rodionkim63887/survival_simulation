@@ -99,14 +99,27 @@ test('Tatsuya uses one reclining cell and keeps both breathing frames grounded',
   }
 })
 
-test('Tatsuya keeps a planted boot and excludes the original single-handed sword in every direction', () => {
-  for (const facing of directions)
-    for (const clip of ['attack', 'guard', 'walk', 'run'] as const)
-      for (let frame = 0; frame < (clip === 'guard' ? 2 : 4); frame++) {
+test('Tatsuya uses intact sprite cells and a three-pose one-handed attack in every direction', () => {
+  for (const facing of directions) {
+    const frames = (clip: Pose['clip'], count = 2) =>
+      Array.from({ length: count }, (_, frame) => {
         const parts = slices('Tatsuya', { clip, facing, frame })
-        assert.ok(parts.every((p) => p.x < 5 * 160 || p.bottom <= 100))
-        assert.ok(Math.abs(Math.max(...parts.map((p) => p.end)) - cell.footY) < 0.001)
-      }
+        assert.equal(parts.length, 1)
+        const [p] = parts
+        assert.equal(p.x % cell.width, 0)
+        assert.equal(p.top % cell.height, 0)
+        assert.equal(p.bottom - p.top, cell.height)
+        const index = (p.top / cell.height) * 9 + p.x / cell.width
+        assert.ok(index >= 0 && index < 27)
+        return index
+      })
+    const guard = Math.abs(facing) >= 3 ? 15 : 6
+    assert.deepEqual(frames('attack', 4), [guard, guard, guard + 1, guard + 2])
+    assert.deepEqual(frames('guard'), [guard, guard])
+    for (const clip of ['walk', 'run'] as const) assert.ok(new Set(frames(clip, 4)).size > 1)
+    assert.equal(frames('gather')[1], frames('eat')[0])
+    assert.equal(frames('fill')[1], frames('drink')[0])
+  }
 })
 
 test('two narrow sleep letters animate in place and loop on either side of the character', () => {

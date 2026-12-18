@@ -80,13 +80,14 @@ test('Yumi’s purple eyes, hair and dress have separate masks even for identica
 
 test('Tatsuya dyes hair, beard and tunic without recoloring skin, boots or belts', () => {
   for (const [sheet, width, height, locks, beard, cloth, skin, leather] of [
-    ['poses', 960, 192, [72, 17], [78, 72], [65, 93], [81, 51], [74, 119]],
+    ['poses', 2160, 624, [118, 31], [140, 78], [99, 93], [143, 48], [116, 125]],
     ['face', 512, 600, [195, 90], [252, 416], [102, 540], [250, 276], [389, 525]],
-    ['rest', 168, 120, [41, 20], [55, 67], [46, 80], [57, 49], [153, 109]],
+    ['rest', 168, 120, [41, 20], [55, 61], [46, 80], [57, 49], [153, 109]],
   ] as const) {
     const index = ([x, y]: readonly number[]) => y * width + x
     const pixels = new Uint8ClampedArray(width * height * 4)
-    for (const point of [locks, beard, skin, leather]) pixels.set([154, 108, 78, 255], 4 * index(point))
+    pixels.set([247, 196, 154, 255], 4 * index(skin))
+    for (const point of [locks, beard, leather]) pixels.set([154, 108, 78, 255], 4 * index(point))
     pixels.set([84, 85, 63, 255], 4 * index(cloth))
     const mask = dyeMask('Tatsuya', sheet, pixels, width)
     assert.ok(mask[index(locks)] > 0)
@@ -95,4 +96,19 @@ test('Tatsuya dyes hair, beard and tunic without recoloring skin, boots or belts
     assert.equal(mask[index(skin)], 0)
     assert.equal(mask[index(leather)], 0)
   }
+})
+
+test('Tatsuya keeps the eyes and fruit separate from the hair color while crouching and eating', () => {
+  const width = 2160
+  const pixels = new Uint8ClampedArray(width * 624 * 4)
+  const at = (frame: number, x: number, y: number) =>
+    (Math.floor(frame / 9) * 208 + y) * width + (frame % 9) * 240 + x
+  const forelock = at(21, 174, 68)
+  const eye = at(21, 150, 95)
+  const apple = at(23, 140, 78)
+  for (const p of [forelock, eye, apple]) pixels.set([158, 92, 52, 255], 4 * p)
+  const mask = dyeMask('Tatsuya', 'poses', pixels, width)
+  assert.ok(mask[forelock] > 0)
+  assert.equal(mask[eye], 0)
+  assert.equal(mask[apple], 0)
 })

@@ -1,4 +1,5 @@
 import { random, type Identity } from '../../sim/model.ts'
+import { frameWidth, frameHeight, columns } from './tatsuya.ts'
 import { modelFor } from './motion.ts'
 import type { Featured } from './atlas.ts'
 
@@ -109,46 +110,52 @@ function saoriHair(sheet: Sheet, cell: number, x: number, y: number) {
   return inside(x, y, braids[cell])
 }
 
-// Follow Tatsuya's hairline and beard around the ears and jaw. His resting
-// sheet is one reclining figure, with the hands directly behind the head.
+// The last row of the head in each whole drawing, including the beard.
+// Crouching and lunging move the hairline relative to the feet.
 // prettier-ignore
-const tousled = [
-  [0,0,160,0,160,68,101,68,101,54,105,51,101,42,98,31,86,30,82,34,75,33,71,43,64,40,60,49,53,51,55,64,0,64],
-  [0,0,160,0,160,74,90,74,90,63,94,61,93,53,89,50,83,54,77,49,71,37,64,31,56,31,54,40,0,40],
-  [0,0,160,0,160,52,104,52,101,72,65,72,61,50,0,50],
-  [0,0,160,0,160,64,106,64,104,35,100,31,90,31,86,34,79,32,76,44,68,40,64,51,58,51,57,62,0,62],
-  [0,0,160,0,160,43,109,43,107,33,98,30,94,37,86,34,81,44,79,55,72,51,68,55,70,64,74,67,70,73,0,73],
-  [0,0,160,0,160,43,108,43,105,31,96,30,92,38,85,35,78,54,70,51,67,57,68,66,72,68,70,73,0,73],
+const jaw = [
+  85,84,85, 84,84,81, 87,97,92,
+  81,81,82, 83,83,86, 84,92,86,
+  85,85,86, 113,83,83, 113,83,83,
+]
+// prettier-ignore
+const eyes = [
+  [128,144,56], [127,144,55], [128,145,56], [103,137,56], [119,144,56], null, [127,143,57], [116,129,72], [136,150,60],
+  null, null, null, [104,136,56], [103,136,56], [123,147,57], null, null, null,
+  [129,144,56], [128,144,58], [120,146,58], [142,164,90], [124,137,55], [122,136,56], [143,164,91], [126,139,55], [124,139,55],
 ]
 // prettier-ignore
 const tatsuyaLocks = [0,0,512,0,512,311,392,311,389,256,373,251,356,263,347,194,323,154,280,150,242,150,208,152,210,193,223,212,207,208,189,176,181,182,184,212,162,186,149,216,144,262,128,250,116,259,114,304,0,304]
 // prettier-ignore
 const whiskers = [145,299,164,337,190,374,231,409,242,406,245,390,258,390,263,406,280,408,320,369,349,313,354,289,355,361,280,436,226,436,144,360]
 // prettier-ignore
-const recliningHair = [0,0,82,0,77,44,70,54,65,36,56,29,42,32,44,41,37,39,37,53,43,62,50,63,59,66,68,60,71,54,68,67,45,70,38,64,35,58,30,57,28,63,16,62,0,59]
+const recliningHair = [0,0,75,0,75,35,70,36,70,53,66,62,39,66,30,57,27,50,12,51,0,42]
 
 function tatsuyaMaterial(sheet: Sheet, x: number, y: number, r: number, g: number, b: number) {
-  const face = sheet === 'face'
-  const rest = sheet === 'rest'
-  if (y >= (face ? 450 : rest ? 58 : 76) && g - b >= 6 && r < 148) {
-    if (face && g >= r - 1) return -1
-    if (rest && x < 94 && r - g < 12) return -1
-    if (!face && !rest && y <= 144 && (y < 114 || y > 122) && g - b > (r - g) * 1.04) return -1
-  }
-  if (r - g < 5 || g - b < 3) return 0
-  if (face) {
+  if (sheet === 'face') {
+    if (y >= 450 && g - b >= 6 && r < 148 && g >= r - 1) return -1
+    if (r - g < 5 || g - b < 3) return 0
     const moustache = x >= 194 && x <= 312 && y >= 341 && y < 359 && r < 196
     return moustache || inside(x, y, tatsuyaLocks) || inside(x, y, whiskers) ? 1 : 0
   }
-  if (rest) {
-    const moustache = x >= 50 && x <= 67 && y >= 54 && y < 60 && r < 202
-    return moustache || inside(x, y, recliningHair) ? 1 : 0
+  const hair = r < 230 && r - g > 9 && g - b > 5 && b < 132
+  const fabric = r < 150 && g - b >= 7 && g - b > (r - g) * 1.1
+  if (sheet === 'rest') {
+    if (fabric && y > 48 && x < 106) return -1
+    return hair && inside(x, y, recliningHair) ? 1 : 0
   }
-  if (y >= 75) return 0
-  const cell = Math.floor(x / 160)
-  const local = x % 160
-  const beard = y >= 61 && r < 185 && (cell !== 1 || local < 81) && (cell < 4 || local > 77)
-  return beard || inside(local, y, tousled[cell]) ? 1 : 0
+  const index = Math.floor(y / frameHeight) * columns + Math.floor(x / frameWidth)
+  const row = y % frameHeight
+  const local = x % frameWidth
+  const crouching = index === 21 || index === 24
+  // Keep the fruit, bottle and metal fittings out of the dye regions.
+  if ((index === 23 || index === 26) && row > 69 && local >= 132) return 0
+  if (index === 22 && row >= 93 && local >= 134) return 0
+  if (fabric && row > 70 && row < 158) return -1
+  if (row > jaw[index] || !hair || (!crouching && local > 168)) return 0
+  const eye = eyes[index]
+  if (eye && local >= eye[0] && local <= eye[1] && row >= eye[2] - 2 && row <= eye[2] + 10) return 0
+  return 1
 }
 
 // Position separates similarly colored materials. Within each region the
@@ -232,7 +239,7 @@ export function dyeMask(model: Featured, sheet: Sheet, pixels: Uint8ClampedArray
   const [hairMid, dressMid] = {
     Yumi: portrait ? [78, 86] : [96, 105],
     Saori: [196, portrait ? 112 : 135],
-    Tatsuya: [portrait ? 165 : 146, portrait ? 79 : 108],
+    Tatsuya: [portrait ? 165 : 156, portrait ? 79 : sheet === 'rest' ? 96 : 105],
   }[model]
   for (let p = 0; p < mask.length; p++) {
     const i = 4 * p

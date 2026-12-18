@@ -10,7 +10,7 @@ test('reference models retain their own names and weapons across IDs', () => {
   assert.equal(modelFor({ id: 1, sex: 'Female', name: 'Saori' }), 'Saori')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Koji' }), 'Traveler')
   assert.equal(modelFor({ id: 1, sex: 'Male', name: 'Tatsuya' }), 'Tatsuya')
-  assert.equal(weapons.Tatsuya, 'Two-handed greatsword')
+  assert.equal(weapons.Tatsuya, 'Heavy broadsword')
   for (const a of createWorld().roster.filter((a) => a.sex === 'Male'))
     assert.equal(modelFor(a), a.name === 'Tatsuya' ? 'Tatsuya' : 'Traveler')
   assert.notEqual(weapons.Yumi, weapons.Saori)
@@ -18,7 +18,10 @@ test('reference models retain their own names and weapons across IDs', () => {
     for (const portrait of [false, true]) {
       const file = model + (portrait ? '-face' : '') + '.png'
       const png = readFileSync(new URL('../src/view/characters/assets/' + file, import.meta.url))
-      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], portrait ? [512, 600] : [960, 192])
+      assert.deepEqual(
+        [png.readUInt32BE(16), png.readUInt32BE(20)],
+        portrait ? [512, 600] : model === 'tatsuya' ? [2160, 624] : [960, 192],
+      )
     }
 })
 test('actual travel, including detours, controls all eight facings and stationary agents keep their last heading', () => {

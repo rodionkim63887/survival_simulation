@@ -1,11 +1,11 @@
-import { tatsuya } from './tatsuya.ts'
+import { frameWidth, frameHeight, tatsuya } from './tatsuya.ts'
 import { pen, type Ctx } from '../art.ts'
 import { weapons, type Pose } from './motion.ts'
 import { restCell, type Featured } from './atlas.ts'
 
 // The reference strips share the same registration. Foot anchors never move as
 // animation cells change. Leave room on either side for extended weapons.
-export const cell = { width: 240, height: 208, footX: 120, footY: 192 }
+export const cell = { width: frameWidth, height: frameHeight, footX: frameWidth / 2, footY: 192 }
 const front = 0,
   profile = 1,
   rear = 2,
@@ -192,7 +192,7 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
   if (clip === 'rest') {
     if (model === 'Tatsuya') {
       c.imageSmoothingEnabled = false
-      c.drawImage(sheet, 0, 0, 84, 60, -84, -114 + frame * 2, 168, 120 - frame * 2)
+      c.drawImage(sheet, 0, 0, 84, 60, -84, -118 + frame * 2, 168, 120 - frame * 2)
     } else seated(c, sheet, model, angle, frame)
     c.restore()
     return
@@ -205,11 +205,14 @@ export function body(c: Ctx, sheet: CanvasImageSource, model: Featured, pose: Po
   const lean = clip === 'hit' ? [-7, -3][frame] : attack ? [-3, 0, 7, 3][frame] : 0
   const bounce = walking && frame % 2 === 0 ? (clip === 'run' ? 6 : 4) : 0
   const offset = gather ? 5 + frame * 5 : guard ? 4 + frame * 2 : clip === 'idle' ? frame * 2 : -bounce
-  c.translate(lean, offset - 187)
-
-  if (model === 'Tatsuya') tatsuya(c, sheet, pose, offset)
-  else drawDress(c, sheet, model, pose, offset)
-  if (consume || gather) {
+  if (model === 'Tatsuya') {
+    tatsuya(c, sheet, pose)
+    c.translate(0, -187)
+  } else {
+    c.translate(lean, offset - 187)
+    drawDress(c, sheet, model, pose, offset)
+  }
+  if (model !== 'Tatsuya' && (consume || gather)) {
     const { box, oval } = pen(c)
     c.save()
     const handX = consume ? (frame ? 6 : 24) : 32

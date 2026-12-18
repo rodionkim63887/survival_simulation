@@ -4,7 +4,7 @@ export type Model = 'Yumi' | 'Saori' | 'Tatsuya' | 'Traveler'
 export const weapons = {
   Yumi: 'Rapier',
   Saori: 'Broadsword',
-  Tatsuya: 'Two-handed greatsword',
+  Tatsuya: 'Heavy broadsword',
   Traveler: 'Unarmed',
 } as const
 
