@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Battle royale</title>
     <link rel="icon" href="/sprout.svg" />
   </head>
@@ -14,74 +14,105 @@
         <button id="statistics"><i data-i="chart"></i>Statistics</button>
         <button id="events"><i data-i="list"></i>Event log</button>
       </nav>
-      <button id="settings" title="Settings"><i data-i="settings"></i><span>Settings</span></button>
+      <button id="settings" title="Settings" aria-label="Settings">
+        <i data-i="settings"></i><span>Settings</span>
+      </button>
     </header>
     <main>
       <canvas
-        aria-label="Society map. Select an individual to inspect, scroll to zoom and drag to pan."
+        aria-label="Society map. Select an individual to inspect, pinch or scroll to zoom and drag to pan."
       ></canvas>
       <div id="zones">
         <div id="forest"><i data-i="trees"></i>Forest</div>
         <div id="safe"><i data-i="shield"></i>Safe zone</div>
         <div id="river"><i data-i="waves"></i>River</div>
       </div>
-      <section class="panel overview">
-        <button id="day" aria-label="Toggle world overview" aria-expanded="true">
-          <i data-i="sun"></i><strong>Day 1</strong><time>08:00</time><i data-i="up"></i>
-        </button>
-        <div id="totals">
-          <button id="living" title="View living characters" aria-haspopup="dialog">
-            <i data-i="users"></i>Living<i data-i="right"></i><b>50</b>
+      <div id="hud">
+        <section class="panel overview">
+          <button id="day" aria-label="Toggle world overview" aria-expanded="true">
+            <i data-i="sun"></i><strong>Day 1</strong><time>08:00</time><i data-i="up"></i>
           </button>
-          <button id="dead" title="View dead characters and causes of death" aria-haspopup="dialog">
-            <i data-i="skull"></i>Dead<i data-i="right"></i><b>0</b>
+          <div id="totals">
+            <button id="living" title="View living characters" aria-haspopup="dialog">
+              <i data-i="users"></i>Living<i data-i="right"></i><b>50</b>
+            </button>
+            <button id="dead" title="View dead characters and causes of death" aria-haspopup="dialog">
+              <i data-i="skull"></i>Dead<i data-i="right"></i><b>0</b>
+            </button>
+            <div title="Food plants"><i data-i="apple"></i>Food plants<b>68</b></div>
+            <div title="Groups"><i data-i="group"></i>Groups<b>0</b></div>
+          </div>
+        </section>
+        <div class="maptools">
+          <button class="panel" id="layers" aria-label="Layers">
+            <i data-i="layers"></i><span>Layers</span><i data-i="down"></i>
           </button>
-          <div><i data-i="apple"></i>Food plants<b>68</b></div>
-          <div><i data-i="group"></i>Groups<b>0</b></div>
+          <button class="panel" id="expand" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+            <i data-i="expand"></i>
+          </button>
         </div>
-      </section>
-      <div class="maptools">
-        <button class="panel" id="layers">
-          <i data-i="layers"></i><span>Layers</span><i data-i="down"></i>
-        </button>
-        <button class="panel" id="expand" title="Toggle fullscreen" aria-label="Toggle fullscreen">
-          <i data-i="expand"></i>
-        </button>
+        <section class="panel" id="options" hidden></section>
+        <section class="panel controls">
+          <div id="ruler" title="Horizontal distance in world units"></div>
+          <button id="play" title="Start or pause (Space)"><i data-i="play"></i>Start</button>
+          <button id="step" title="Advance one step (.)" aria-label="Advance one step">
+            <i data-i="step"></i>
+          </button>
+          <button id="restart" title="Start a new run in the same world" aria-label="Restart">
+            <i data-i="restart"></i>
+          </button>
+          <div id="speed">
+            <button class="active">1×</button><button>2×</button><button>5×</button><button>10×</button>
+          </div>
+          <button
+            id="fold"
+            aria-expanded="true"
+            aria-label="Hide playback controls"
+            title="Hide playback controls"
+          >
+            <i data-i="down"></i>
+          </button>
+        </section>
       </div>
-      <section class="panel" id="options" hidden></section>
-      <section class="panel controls">
-        <button id="play" title="Start or pause (Space)"><i data-i="play"></i>Start</button>
-        <button id="step" title="Advance one step (.)" aria-label="Advance one step">
-          <i data-i="step"></i>
-        </button>
-        <button id="restart" title="Start a new run in the same world" aria-label="Restart">
-          <i data-i="restart"></i>
-        </button>
-        <div id="speed">
-          <button class="active">1×</button><button>2×</button><button>5×</button><button>10×</button>
-        </div>
-      </section>
-      <div id="ruler" title="Horizontal distance in world units"></div>
-      <section class="panel zoom">
-        <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
-        <button id="zoom" title="Reset zoom">100%</button>
-        <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
-        <button id="fit" title="Fit world" aria-label="Fit world"><i data-i="fit"></i></button>
-      </section>
       <aside class="panel" hidden>
         <div class="heading">
           <button id="previewModel" aria-label="Preview character animation" aria-haspopup="dialog">
             <canvas id="portrait" width="48" height="48" role="img"></canvas>
             <i data-i="expand"></i>
           </button>
-          <div>
+          <div class="caption">
             <h2></h2>
             <small></small>
           </div>
-          <button id="follow" title="Follow individual" aria-label="Follow individual">
+          <div id="meters">
+            <label title="Food"><i data-i="apple"></i><progress aria-label="Food"></progress></label>
+            <label title="Hydration"
+              ><i data-i="water"></i><progress aria-label="Hydration"></progress
+            ></label>
+            <label title="Energy"
+              ><i data-i="energy"></i><progress aria-label="Energy"></progress
+            ></label>
+          </div>
+          <button
+            id="follow"
+            title="Follow individual"
+            aria-label="Follow individual"
+            aria-pressed="false"
+          >
             <i data-i="focus"></i>
           </button>
-          <button class="close" title="Close inspector"><i data-i="close"></i></button>
+          <button
+            id="compact"
+            title="Compact follow"
+            aria-label="Compact follow"
+            aria-expanded="true"
+            aria-controls="details"
+          >
+            <i data-i="compact"></i>
+          </button>
+          <button class="close" title="Close inspector" aria-label="Close inspector">
+            <i data-i="close"></i>
+          </button>
         </div>
         <div id="tabs">
           <button class="active">Overview</button><button>Decisions</button><button>Social</button

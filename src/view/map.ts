@@ -16,6 +16,7 @@ import {
   type Braids,
   type Pose,
 } from './characters/motion.ts'
+import { MapGestures } from './gestures.ts'
 import { MapCamera } from './camera.ts'
 import { mapRuler, objectScale } from './scale.ts'
 import { terrain } from './terrain.ts'
@@ -51,8 +52,22 @@ export class MapView {
   world!: World
   hover?: number
   selected?: number
-  follow = false
-  leftInspector = false
+  compact = false
+  private tracking = false
+  private hud = document.querySelector<HTMLElement>('#hud')!
+  private overview = document.querySelector<HTMLElement>('.overview')!
+  get follow() {
+    return this.tracking
+  }
+  set follow(on: boolean) {
+    if (on === this.tracking) return
+    this.tracking = on
+    this.ruler.hidden = on
+    const button = document.querySelector('#follow')!
+    button.classList.toggle('active', on)
+    button.setAttribute('aria-pressed', String(on))
+    if (!on) this.camera.panTo(this.camera.x, this.camera.y)
+  }
   onPick: (a?: Agent) => void = () => {}
   previous = new Map<Agent, Point>()
   alpha = 1
@@ -72,31 +87,36 @@ export class MapView {
   }
   constructor() {
     const c = this.canvas
-    let start: Point | undefined, last: Point | undefined
-    let dragging = false
-    const pointer = (e: MouseEvent) => ({
-      x: e.clientX - c.getBoundingClientRect().left,
-      y: e.clientY - c.getBoundingClientRect().top,
-    })
+    const gestures = new MapGestures()
+    const pointer = (e: MouseEvent) => {
+      const rect = c.getBoundingClientRect()
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+    }
     c.onpointerdown = (e) => {
+      if (e.button !== 0) return
       c.setPointerCapture(e.pointerId)
-      dragging = false
-      start = last = pointer(e)
+      gestures.down(e.pointerId, pointer(e))
     }
     c.onpointermove = (e) => {
       const p = pointer(e)
-      if (start && last && (dragging || dist(p, start) > 4)) {
-        dragging = true
+      const gesture = gestures.move(e.pointerId, p)
+      if (!gesture) return
+      const camera = this.camera
+      if (gesture.kind === 'pinch') {
+        camera.magnify(gesture.factor, gesture.from, gesture.to)
+        this.updateScale()
+      } else if (gesture.kind === 'pan') {
         c.style.cursor = 'grabbing'
         this.follow = false
-        const camera = this.camera
-        camera.panTo(camera.x + p.x - last.x, camera.y + p.y - last.y)
-        last = p
+        camera.panTo(camera.x + gesture.dx, camera.y + gesture.dy)
         this.draw()
       } else {
         const id = this.hit(p)?.id
-        const { w, h, width, height } = this.camera
-        c.style.cursor = id ? 'pointer' : width > w || height > h ? 'grab' : 'default'
+        c.style.cursor = id
+          ? 'pointer'
+          : camera.width > camera.w || camera.height > camera.h
+            ? 'grab'
+            : 'default'
         if (this.hover !== id) {
           this.hover = id
           this.draw()
@@ -105,13 +125,12 @@ export class MapView {
     }
     c.onpointerup = (e) => {
       const p = pointer(e)
-      if (dragging) c.style.cursor = 'grab'
-      if (start && !dragging && dist(p, start) <= 4) this.onPick(this.hit(p))
-      start = undefined
-    }
-    c.onpointercancel = () => {
       c.style.cursor = ''
-      start = undefined
+      if (gestures.end(e.pointerId, p)) this.onPick(this.hit(p))
+    }
+    c.onpointercancel = c.onlostpointercapture = (e) => {
+      c.style.cursor = ''
+      gestures.end(e.pointerId)
     }
     c.onpointerleave = () => {
       this.hover = undefined
@@ -122,6 +141,7 @@ export class MapView {
       this.magnify(Math.exp(-e.deltaY * 0.002), pointer(e))
     }
     new ResizeObserver(() => this.resize()).observe(c)
+    new ResizeObserver(() => this.draw()).observe(this.hud)
   }
   set(w: World) {
     this.world = w
@@ -156,12 +176,11 @@ export class MapView {
     this.updateScale()
   }
   updateScale() {
-    const { width, zoom, pixelsPerUnit } = this.camera
+    const { width, pixelsPerUnit } = this.camera
     this.scale = (width / 1290) * objectScale(this.world.width)
     const { units, length } = mapRuler(pixelsPerUnit)
     this.ruler.style.setProperty('--distance', length + 'px')
     this.ruler.textContent = units + ' units'
-    document.querySelector('#zoom')!.textContent = Math.round(zoom * 100) + '%'
     this.draw()
   }
   magnify(factor: number, p?: Point) {
@@ -223,10 +242,21 @@ export class MapView {
       s = this.scale
     const chosen = w.agents.find((a) => a.id === this.selected)
     if (chosen && this.follow) {
-      camera.focus(this.interpolate(chosen), {
-        x: (camera.w + (camera.w > 610 ? (this.leftInspector ? 350 : -350) : 0)) / 2,
-        y: camera.h * (camera.w > 610 ? 0.5 : 0.25),
-      })
+      // Tracking may reveal a margin so even a character at the world edge stays
+      // clear of the inspector. Free navigation restores normal map bounds.
+      const p = this.interpolate(chosen)
+      const hud = this.hud
+      const center = hud.clientWidth / 2
+      // Leave half a nameplate between the tracked character and the overview.
+      const x = this.compact
+        ? center
+        : Math.max(center, this.overview.offsetLeft + this.overview.offsetWidth + 52)
+      camera.x = hud.offsetLeft + x - p.x * camera.pixelsPerUnit
+      camera.y =
+        hud.offsetTop +
+        hud.clientHeight / 2 +
+        Math.min(20 * s, hud.clientHeight * 0.2) -
+        p.y * camera.pixelsPerUnit
     }
     c.imageSmoothingEnabled = false
     c.fillStyle = '#17202c'
@@ -400,51 +430,61 @@ export class MapView {
     c.imageSmoothingEnabled = false
     c.font = '800 11px "Nunito Sans Variable",sans-serif'
     c.textAlign = 'center'
-    const labels: { x: number; top: number; width: number }[] = []
+    const labels: { x: number; top: number; bottom: number; width: number }[] = []
     for (const { a, x, y, highlight, height } of visible.sort(
-      (a, b) => Number(b.highlight) - Number(a.highlight),
+      (a, b) =>
+        Number(b.a === chosen) - Number(a.a === chosen) || Number(b.highlight) - Number(a.highlight),
     )) {
       if (highlight || overlays.Names || overlays['Individual IDs']) {
+        const activity = a === chosen && this.compact
         const txt = [
           highlight || overlays.Names ? a.name : '',
-          highlight || overlays['Individual IDs'] ? tag(a.id) : '',
+          activity ? '· ' + a.plan.action : highlight || overlays['Individual IDs'] ? tag(a.id) : '',
         ]
           .filter(Boolean)
           .join(' ')
-        c.fillStyle = '#1a2434ef'
+        if (activity) c.font = '800 13px "Nunito Sans Variable",sans-serif'
+        c.fillStyle = activity ? '#12202c' : '#1a2434ef'
         c.beginPath()
         const width = Math.ceil(c.measureText(txt).width) + 12
         const cx = clamp(x, width / 2, camera.w - width / 2)
-        const above = y - height - 17
+        const labelHeight = activity ? 24 : 16
+        const above = y - height - labelHeight - 1
         const below = y + 6 * s
         const top =
           [above, below, above - 17, below + 17].find(
             (t) =>
               t >= 0 &&
-              t + 16 <= camera.h &&
+              t + labelHeight <= camera.h &&
               !labels.some(
-                (l) => Math.abs(l.top - t) < 17 && Math.abs(l.x - cx) < (width + l.width) / 2 + 1,
+                (l) =>
+                  l.top < t + labelHeight + 1 &&
+                  t < l.bottom + 1 &&
+                  Math.abs(l.x - cx) < (width + l.width) / 2 + 1,
               ) &&
               !trails.some(
                 (trail) =>
                   t < trail.y &&
-                  t + 16 > trail.y - trailHeight &&
+                  t + labelHeight > trail.y - trailHeight &&
                   cx + width / 2 > trail.x &&
                   cx - width / 2 < trail.x + trailWidth,
               ) &&
-              !visible.some(
-                (p) =>
-                  p.a !== a &&
-                  Math.abs(p.x - cx) < width / 2 + 10 * s &&
-                  t < p.y + 3 * s &&
-                  t + 16 > p.y - p.height,
-              ),
-          ) ?? clamp(above, 0, camera.h - 16)
-        labels.push({ x: cx, top, width })
-        c.roundRect(cx - width / 2, top, width, 16, 5)
+              (activity ||
+                !visible.some(
+                  (p) =>
+                    p.a !== a &&
+                    Math.abs(p.x - cx) < width / 2 + 10 * s &&
+                    t < p.y + 3 * s &&
+                    t + labelHeight > p.y - p.height,
+                )),
+          ) ?? clamp(above, 0, camera.h - labelHeight)
+        labels.push({ x: cx, top, bottom: top + labelHeight, width })
+        c.roundRect(cx - width / 2, top, width, labelHeight, 5)
         c.fill()
         c.fillStyle = highlight || overlays.Names ? aggressionColor(a.traits.aggression) : 'white'
-        c.fillText(txt, cx, top + 12)
+        if (activity) c.fillStyle = '#a0f9d2'
+        c.fillText(txt, cx, top + labelHeight / 2 + 4)
+        if (activity) c.font = '800 11px "Nunito Sans Variable",sans-serif'
       }
     }
     for (const p of w.pulses) {

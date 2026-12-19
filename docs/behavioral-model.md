@@ -6,14 +6,14 @@ This guide describes the default rules. Values in formulas run from 0 to 1 unles
 
 ## Where to see a decision
 
-Pause, select a character and open **Decisions**. The first row is the chosen plan. Compare it with the alternatives, then use **Social** to check what that character believes about the people involved. Press the period key to advance one tick.
+Pause, select a character and open **Decisions**. In compact follow, select **Show details** (outward arrows) first. The first row is the chosen plan. Compare it with the alternatives, then use **Social** to check what that character believes about the people involved. Press the period key to advance one tick.
 
 | View | What it tells you |
 | --- | --- |
 | Overview | Current needs, fear, discomfort, personality changes since birth, strength, combat experience, wins and kills |
 | Decisions | Most recent evaluation tick, best target for each action and resource, score breakdown, remembered places and food prospects |
 | Social | Partners, recent victimization, trust, affinity, familiarity, personal fear, first-hand evidence and warnings |
-| History | Up to 40 recent personal events, including private collection, consumption and rest |
+| History | Up to 40 recent personal events. Activity marks private collection, consumption and rest |
 | Statistics → Survival & combat | Wins, kills and survival outcomes, including people who died |
 | Event log → Download TXT | Matching public events for the run. Clear filters first for the full log. Search for `warned`, a name or an ID such as `#12` to trace a particular encounter. |
 

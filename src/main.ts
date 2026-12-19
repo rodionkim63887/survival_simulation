@@ -21,13 +21,15 @@ import {
   Network,
   Layers,
   Maximize,
+  Minimize,
+  Minimize2,
+  Maximize2,
+  Droplet,
+  Zap,
   Play,
   Pause,
   StepForward,
   RotateCcw,
-  Plus,
-  Minus,
-  Scan,
   Crosshair,
   X,
   Trees,
@@ -60,12 +62,12 @@ const icons = {
   group: Network,
   layers: Layers,
   expand: Maximize,
+  compact: Minimize2,
+  water: Droplet,
+  energy: Zap,
   play: Play,
   step: StepForward,
   restart: RotateCcw,
-  plus: Plus,
-  minus: Minus,
-  fit: Scan,
   focus: Crosshair,
   close: X,
   trees: Trees,
@@ -116,29 +118,76 @@ function run(on: boolean) {
   )
   $('#play').classList.toggle('running', running)
 }
+function describeButton(selector: string, title: string) {
+  const button = $(selector)
+  button.title = title
+  button.setAttribute('aria-label', title)
+  return button
+}
+
+const totals = $('#totals')
+let overviewWasOpen = true
+function setOverview(open: boolean) {
+  totals.hidden = !open
+  $('#day').setAttribute('aria-expanded', String(open))
+}
+click('#day', () => setOverview(totals.hidden))
+
+function setCompact(on: boolean) {
+  if (on === view.compact) return
+  if (on) overviewWasOpen = !totals.hidden
+  setOverview(!on && overviewWasOpen)
+  view.compact = on
+  aside.classList.toggle('compact', on)
+  const button = describeButton('#compact', on ? 'Show details' : 'Compact follow')
+  button.setAttribute('aria-expanded', String(!on))
+  button.replaceChildren(createElement(on ? Maximize2 : Minimize2))
+}
+
+const details = $('#details')
+const meters = document.querySelectorAll<HTMLProgressElement>('#meters progress')
+let latestEvent: Agent['recent'][number] | undefined
 function inspect() {
   const a = w.agents.find((p) => p.id === view.selected)
   if (!a) {
-    aside.hidden = true
-    view.follow = false
-    view.selected = undefined
+    select()
     return
   }
   const braids = view.braids.get(a.id)
   drawPortrait(portrait, a, w.tick, reducedMotion.matches, view.colors.get(a.id), braids)
   $<HTMLButtonElement>('#previewModel').disabled = !artFor(modelFor(a), braids)
   $('aside h2').textContent = label(w, a.id)
-  $('aside small').textContent = a.sex + ' · ' + a.plan.action
-  $('#follow').classList.toggle('active', view.follow)
-  $('#details').innerHTML = detail(a, w, tab)
+  $('aside small').textContent = a.plan.action
+  if (view.compact) {
+    const values = [a.food, a.water, a.energy]
+    meters.forEach((meter, i) => {
+      meter.value = values[i]
+      meter.title = meter.getAttribute('aria-label') + ' ' + Math.round(values[i] * 100) + '%'
+    })
+    return
+  }
+  // Keep a reader's place when new personal events arrive during playback.
+  const history = tab === 'History'
+  if (history && latestEvent && latestEvent === a.recent[0]) return
+  const added = history && latestEvent ? a.recent.indexOf(latestEvent) : 0
+  const scroll = details.scrollTop
+  details.innerHTML = detail(a, w, tab)
+  if (added > 0 && scroll > 0) {
+    details.scrollTop =
+      scroll +
+      details.children[added].getBoundingClientRect().top -
+      details.children[0].getBoundingClientRect().top
+  }
+  latestEvent = history ? a.recent[0] : undefined
 }
 function select(a?: Agent) {
   view.selected = a?.id
   view.follow = false
   aside.hidden = !a
+  setCompact(false)
+  latestEvent = undefined
   if (a) {
-    view.leftInspector = view.screen(a).x > Math.max(view.camera.w - 385, view.camera.w / 2)
-    aside.classList.toggle('left', view.leftInspector)
+    aside.classList.toggle('left', view.screen(a).x > view.camera.w / 2)
     $('#options').hidden = true
     $('#details').scrollTop = 0
     inspect()
@@ -147,12 +196,21 @@ function select(a?: Agent) {
 }
 view.onPick = select
 click('aside .close', () => select())
-click('#follow', () => {
-  view.follow = !view.follow
+click('#follow', () => setFollow(!view.follow))
+click('#compact', () => {
+  setCompact(!view.compact)
+  if (view.compact && !view.follow) setFollow(true)
+  else {
+    inspect()
+    view.draw()
+  }
+})
+function setFollow(on: boolean) {
+  view.follow = on
   if (view.follow && view.camera.zoom < 2) view.magnify(2 / view.camera.zoom)
   view.draw()
   inspect()
-})
+}
 all('#tabs button').forEach(
   (b) =>
     (b.onclick = () => {
@@ -219,6 +277,26 @@ function frame(now: number) {
   last = now
   requestAnimationFrame(frame)
 }
+const controls = $('.controls')
+let foldTimer: number
+function scheduleFold() {
+  clearTimeout(foldTimer)
+  if (controls.classList.contains('folded')) return
+  foldTimer = window.setTimeout(() => {
+    if (!controls.querySelector(':focus-visible') && !controls.matches(':active')) foldControls(true)
+  }, 4000)
+}
+function foldControls(fold: boolean) {
+  controls.classList.toggle('folded', fold)
+  const button = describeButton('#fold', fold ? 'Show playback controls' : 'Hide playback controls')
+  button.setAttribute('aria-expanded', String(!fold))
+  scheduleFold()
+}
+click('#fold', () => foldControls(!controls.classList.contains('folded')))
+controls.addEventListener('pointermove', scheduleFold)
+controls.addEventListener('focusout', scheduleFold)
+controls.addEventListener('click', scheduleFold)
+scheduleFold()
 click('#play', () => run(!running))
 click('#step', () => {
   run(false)
@@ -236,17 +314,24 @@ all('#speed button').forEach(
       speed = parseInt(b.innerText)
     }),
 )
-click('#day', () => {
-  $('#totals').hidden = !$('#totals').hidden
-  $('#day').setAttribute('aria-expanded', String(!$('#totals').hidden))
-})
-click('#plus', () => view.magnify(1.25))
-click('#minus', () => view.magnify(0.8))
-click('#zoom', () => view.reset())
-click('#fit', () => view.reset(true))
+function fullscreen(on: boolean) {
+  document.body.classList.toggle('fullscreen', on)
+  const button = describeButton('#expand', on ? 'Exit fullscreen' : 'Enter fullscreen')
+  button.replaceChildren(createElement(on ? Minimize : Maximize))
+}
+document.addEventListener('fullscreenchange', () => fullscreen(!!document.fullscreenElement))
 click('#expand', async () => {
-  if (document.fullscreenElement) await document.exitFullscreen()
-  else await document.documentElement.requestFullscreen()
+  if (document.fullscreenElement) return document.exitFullscreen()
+  if (document.body.classList.contains('fullscreen')) return fullscreen(false)
+  if (document.fullscreenEnabled) {
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      return
+    } catch {
+      // Embedded browsers may advertise fullscreen but reject the request.
+    }
+  }
+  fullscreen(true)
 })
 for (const k of Object.keys(overlays) as (keyof typeof overlays)[]) {
   const label = document.createElement('label'),
@@ -341,7 +426,7 @@ function showRoster(list: Roster, content: HTMLElement) {
       if (!a) return
       dialog.close()
       select(a)
-      $('#follow').click()
+      setFollow(true)
     }
   }
 }
@@ -476,8 +561,16 @@ dialog.onclose = () => {
   modal = ''
 }
 document.onkeydown = (e) => {
-  if (modal || e.repeat) return
+  if (modal || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.key === '+' || e.key === '=') view.magnify(1.25)
+  if (e.key === '-') view.magnify(0.8)
+  if (e.repeat) return
+  if (e.key === '0') view.reset()
   if (e.key === 'Escape') {
+    if (document.body.classList.contains('fullscreen')) {
+      if (!document.fullscreenElement) fullscreen(false)
+      return
+    }
     select()
     $('#options').hidden = true
   }

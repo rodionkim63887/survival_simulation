@@ -163,3 +163,16 @@ test('TXT exports preserve the full timeline, names after death, and selected fi
   assert.ok(text.includes('Starting world: ' + w.config.seed))
   assert.equal(eventLogText(createWorld(), createWorld().events).includes('Entry 10000'), false)
 })
+
+test('personal history distinguishes private activities and shortens names only in the inspector', () => {
+  const w = createWorld({ population: 2 })
+  const [a, b] = w.agents
+  record(w, 'Sharing', '#01 gave water to #02', a, b)
+  const events = [...a.recent, { tick: 0, text: 'Consumed food', category: 'World' as const, ids: [1] }]
+  const html = eventRows(events, true)
+  assert.ok(html.includes(a.name + ' gave water to ' + b.name))
+  assert.ok(html.includes('Activity') && html.includes('Consumed food'))
+  assert.ok(html.includes('Day 1 · 08:00'))
+  assert.ok(!html.includes('#01'))
+  assert.ok(eventRows(events).includes(label(w, 1)))
+})

@@ -72,10 +72,10 @@ export class MapCamera {
     this.focus(focus)
   }
 
-  magnify(factor: number, anchor = this.center) {
+  magnify(factor: number, anchor = this.center, destination = anchor) {
     const focus = this.unproject(anchor)
     this.fitting = false
     this.scale(this.zoom * factor)
-    this.focus(focus, anchor)
+    this.focus(focus, destination)
   }
 }

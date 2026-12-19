@@ -39,36 +39,30 @@ const target = (w: World, p: Plan) =>
   (p.other ? ' ' + label(w, p.other) : '') +
   (p.target ? ' (' + Math.round(p.target.x) + ', ' + Math.round(p.target.y) + ')' : '')
 const empty = (x: string) => '<p>' + x + '</p>'
-export function eventRows(events: Event[]) {
+export function eventRows(events: Event[], personal = false) {
   return (
     events
       .map((e) => {
         const { day, time } = clock(e.tick)
+        const text = personal ? e.text.replace(/ #\d+\b/g, '') : e.text
         const message =
           e.category === 'Combat'
-            ? e.text.replace(/^(.+ and )(won|lost)$/, '<b>$1<span class="$2">$2</span></b>')
-            : e.text
-        return (
-          '<div class="entry"><small>' +
-          day +
-          ' · ' +
-          time +
-          ' · ' +
-          e.tick +
-          't</small><strong class="' +
-          e.category +
-          '">' +
-          e.category +
-          '</strong><div>' +
-          message +
-          '</div></div>'
-        )
+            ? text.replace(/^(.+ and )(won|lost)$/, '<b>$1<span class="$2">$2</span></b>')
+            : text
+        const category = personal && e.category === 'World' ? 'Activity' : e.category
+        return `<div class="entry">
+          <div class="event-meta">
+            <strong class="${category}">${category}</strong>
+            <small title="Tick ${e.tick}">${day} · ${time}${personal ? '' : ' · ' + e.tick + 't'}</small>
+          </div>
+          <div>${message}</div>
+        </div>`
       })
       .join('') || empty('No matching events yet.')
   )
 }
 export function detail(a: Agent, w: World, tab: string) {
-  if (tab === 'History') return eventRows(a.recent)
+  if (tab === 'History') return eventRows(a.recent, true)
   if (tab === 'Social') {
     const contacts = [...a.relations.values()].sort((a, b) => b.familiarity - a.familiarity)
     return (
