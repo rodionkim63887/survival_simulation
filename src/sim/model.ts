@@ -186,6 +186,21 @@ export function random(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
+
+// Refill from the host throughout the run, amortizing the cost of Web Crypto
+// across the many draws used to evaluate a single character's options.
+export function liveRandom() {
+  const values = new Uint32Array(128)
+  let next = values.length
+  return () => {
+    if (next === values.length) {
+      crypto.getRandomValues(values)
+      next = 0
+    }
+    return values[next++] / 4294967296
+  }
+}
+
 export function record(w: World, category: Category, text: string, ...people: Agent[]) {
   const event: Event = { tick: w.tick, category, text: withNames(w, text), ids: people.map((a) => a.id) }
   if (category === 'Death') event.cause = people[0].cause

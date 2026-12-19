@@ -113,7 +113,7 @@ export function detail(a: Agent, w: World, tab: string) {
     return (
       title('Last evaluation · tick ' + a.lastDecision) +
       a.reason +
-      '<p>Highest utility wins. Scores include risk, commitment and seeded variation. Showing the best target for each action and resource.</p>' +
+      '<p>Highest utility wins. Scores include risk, commitment and a small random bonus. Showing the best target for each action and resource.</p>' +
       a.choices
         .filter((p, i, all) => i === all.findIndex((q) => q.action === p.action && q.item === p.item))
         .map(
@@ -283,7 +283,7 @@ export function charts(w: World, history: Sample[]) {
 }
 
 export const fields = {
-  seed: ['Random seed', 0, 4294967295, 1],
+  seed: ['World number', 0, 4294967295, 1],
   population: ['Initial population', 1, 150, 1],
   width: ['World width · height is 56%', 900, 3200, 10],
   maxPlants: ['Maximum food plants', 0, 300, 1],
@@ -302,7 +302,7 @@ export const fields = {
 } as const
 export function settings(w: World) {
   return (
-    '<p>Settings apply to a new run. Use the same seed and parameters to repeat a simulation. One tick lasts 0.1 simulation seconds.</p><form id="config">' +
+    '<p>Restart with the same settings to keep the same people and resources. Their choices and outcomes can change each time. Choose <strong>Shuffle world</strong> for a different starting point.</p><form id="config">' +
     (Object.keys(fields) as (keyof typeof fields)[])
       .map((k) => {
         const [name, min, max, step] = fields[k]

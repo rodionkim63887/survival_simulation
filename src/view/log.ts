@@ -14,9 +14,9 @@ export function filterEvents(events: Event[], category: string, term: string) {
 export function eventLogText(w: World, events: Event[], category = '', term = '') {
   const lines = [
     '# Battle royale event log',
-    '# Seed: ' +
+    '# Starting world: ' +
       w.config.seed +
-      ' | End tick: ' +
+      ' | Fresh randomness each run | End tick: ' +
       w.tick +
       ' | Events: ' +
       events.length +

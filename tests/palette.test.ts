@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { castColors, dyeMask, tint } from '../src/view/characters/palette.ts'
 import { modelFor } from '../src/view/characters/motion.ts'
+import { random } from '../src/sim/model.ts'
 import { createWorld } from '../src/sim/world.ts'
 
 test('each model uses all 64 seeded combinations before repeating, independently of the simulation', () => {
   const w = createWorld(),
     other = createWorld()
+  w.rng = random(42)
+  other.rng = random(42)
   const roster = ['Yumi', 'Saori', 'Tatsuya', 'Ryota', 'Daisuke', 'Maki', 'Kazuki', 'Akane'].flatMap(
     (name, index) =>
       Array.from({ length: 65 }, (_, i) => ({

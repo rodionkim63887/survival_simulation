@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld } from '../src/sim/world.ts'
-import { scarcity, pos } from '../src/sim/model.ts'
+import { scarcity, pos, random } from '../src/sim/model.ts'
 import { decide, step } from '../src/sim/engine.ts'
 import { observe, relation } from '../src/sim/perception.ts'
 import { foodProspect, richness } from '../src/sim/foraging.ts'
@@ -9,6 +9,7 @@ import { exchange } from '../src/sim/social.ts'
 
 function setup() {
   const w = createWorld({ population: 2, ...scarcity })
+  w.rng = random(42)
   w.plants = []
   const [a, b] = w.agents
   for (const p of [a, b]) {

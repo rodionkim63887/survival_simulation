@@ -7,6 +7,7 @@ import {
   type Point,
   traits,
   random,
+  liveRandom,
   defaults,
   dist,
   clamp,
@@ -125,7 +126,11 @@ export function createWorld(options: Partial<Config> = {}): World {
     radius,
     tick: 0,
     roster: createRoster(config.seed, config.population),
-    outcomes: Array.from({ length: config.population }, () => ({ wins: 0, kills: 0, partneredTicks: 0 })),
+    outcomes: Array.from({ length: config.population }, () => ({
+      wins: 0,
+      kills: 0,
+      partneredTicks: 0,
+    })),
     agents: [],
     plants: [],
     growth: 0,
@@ -140,6 +145,8 @@ export function createWorld(options: Partial<Config> = {}): World {
   }
   for (let i = 0; i < config.maxPlants * 3 && w.plants.length < config.maxPlants; i++) grow(w)
   for (let i = 1; i <= config.population; i++) w.agents.push(spawn(w, i))
+  // The starting world is repeatable. Even the first decisions use fresh draws.
+  w.rng = liveRandom()
   record(w, 'World', config.population + ' individuals entered the world')
   return w
 }

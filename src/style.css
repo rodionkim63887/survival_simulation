@@ -21,7 +21,6 @@ body {
   display: none !important;
 }
 header,
-.tools,
 h1,
 nav,
 button,
@@ -131,19 +130,8 @@ nav .active:after {
   background: var(--mint);
   border-radius: 3px;
 }
-.tools {
-  margin-left: auto;
-  gap: 14px;
-}
-#seed {
-  color: var(--sub);
-  font-weight: 650;
-  gap: 7px;
-}
-#seed b {
-  color: #f2f6fb;
-}
 #settings {
+  margin-left: auto;
   border: 1px solid #ffffff24;
   background: #ffffff09;
   padding: 0 14px;
@@ -700,9 +688,6 @@ p {
     font-size: 14px;
     padding: 0 9px;
   }
-  .tools {
-    gap: 0;
-  }
   #settings span {
     display: none;
   }
@@ -757,10 +742,6 @@ p {
     gap: 0;
     height: 52px;
     width: 38px;
-  }
-  #seed {
-    font-size: 0;
-    gap: 0;
   }
   #settings {
     padding: 0 9px;

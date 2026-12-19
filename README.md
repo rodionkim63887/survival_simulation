@@ -1,6 +1,6 @@
 # Battle royale
 
-A local TypeScript and Canvas 2D simulation of survival and cooperation. Each run starts paused. The default world has 50 individuals and seed 48291. No model service, network API, accounts, or runtime downloads are needed.
+A local TypeScript and Canvas 2D simulation of survival and cooperation. Each run starts paused. The default world starts with 50 individuals. Restarting gives the same people a fresh chance to make different choices. No model service, network API, accounts, or runtime downloads are needed.
 
 ## Run locally
 
@@ -15,26 +15,28 @@ Open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.
 
 ## Observation guide
 
-- Choose **Start** or press Space to play and pause. The step button or period key pauses and advances exactly one tick. The circular arrow restarts the current configuration. Speed changes wall-clock playback only.
-- Click a character to inspect it. The crosshair follows it. Scroll to zoom, drag to pan, and use **World** to fit the map and clear the selection. The overview folds up to reveal the top-left corner. Each individual has a unique Japanese given name and a numeric ID. The seed determines the name and sex from two name pools using a separate random stream. Names and sex do not affect decisions or physical attributes.
+- Choose **Start** or press Space to play and pause. The step button or period key pauses and advances exactly one tick. The circular arrow restores the same starting population, traits, positions, supplies and plants. Decisions can differ from the first observation onward. Speed changes wall-clock playback only.
+- Click a character to inspect it. The crosshair follows it. Scroll to zoom, drag to pan, and use **World** to fit the map and clear the selection. The overview folds up to reveal the top-left corner. Each individual has a unique Japanese given name and a numeric ID. The world number determines the name and sex from two name pools using a separate random stream. Names and sex do not affect decisions or physical attributes.
 - The map keeps its 25:14 proportions on every screen. At 100% zoom it fills the view. Drag or swipe to see the edges. **Fit world** shows the entire map with margins as needed. Click the zoom percentage to return to a centered 100% view. Doubling world width doubles height and travel distances, and halves the displayed size of characters, plants, trees and shelters. Names stay legible. The lower-left ruler measures distance in world units on both axes.
 - Yumi, Saori, Maki, Akane, Tatsuya, Ryota, Daisuke and Kazuki use sprites based on the supplied character sheets and avatars. Namesakes use their own designs. Everyone else shares the available models for their sex by roster ID. Men currently share Tatsuya, Ryota, Daisuke and Kazuki, and women share Yumi, Saori, Maki and Akane. Each model gets eight hair colors and eight clothing colors. A separate seeded draw assigns all 64 combinations before repeating, keeping the same colors on the map, in the roster, and in portraits and previews. Namesakes draw colors like everyone else, with beards matching hair. Select any villager and click the portrait to rotate the model, pick an animation, pause and step through its frames. Closing the preview restores the previous playback state. Yumi’s rapier, Saori’s broadsword, Maki’s dagger, Akane’s twin daggers, Tatsuya’s heavier one-handed broadsword, Ryota’s wooden club, Daisuke’s spear and Kazuki’s quarterstaff are cosmetic.
 - The inspector portrait shares the map character's colors and hairstyle. Expressions reflect actions and condition, including fear, low energy and injuries. Hover over the portrait for its current expression. Animations follow simulation ticks, freeze on pause and respect the device's reduced-motion setting.
-- **Overview** shows resources, needs, combat attributes and the change in each trait since birth in percentage points. **Decisions** shows the most recent evaluation, with the best target for each action and item combination. The score is the nonnegative sum of a base value, risk penalty, inertia and seeded noise. **Social** shows the selected individual's own beliefs. **History** includes private collection, consumption and rest events.
+- **Overview** shows resources, needs, combat attributes and the change in each trait since birth in percentage points. **Decisions** shows the most recent evaluation, with the best target for each action and item combination. The score is the nonnegative sum of a base value, risk penalty, inertia and a small random bonus. **Social** shows the selected individual's own beliefs. **History** includes private collection, consumption and rest events.
 - Names appear by default. Their color tracks current aggression from green (peaceful) through amber to red (aggressive). **Layers** toggles names, IDs, zone labels, cooperative links, perception, movement targets and memories. Select an individual to isolate its perception, targets and memories. Memory rings are gold for food, blue for water, white for shelter and red for danger. Combat flashes red, positive encounters mint, and refusals or partings amber.
 - **Statistics** can stay open during playback. It shows current values and charts over the last 12 simulation minutes, sampled every two seconds. Counts of attacks, violations, successful cooperation and deaths are cumulative. The group list is a snapshot, so its numbering can change. Inventory bands count individuals by units held.
 - **Statistics → Survival & combat** keeps a record for every character, including those who died. Each resolved exchange awards one win. A fatal injury credits the opponent with a kill, even if both die. Combat deaths are split by who initiated the attack, including when a defender counters. The inspector also shows personal wins and kills.
 - The aggression comparison uses current values for living characters and final values at death. Survival rates show the living fraction of each group. Characters are classified as cooperative if they spent at least half their lifetime with a partner, measured at the start of each tick. The rest are independent. A dash means there is no data yet. Membership can change during a run, so the comparison alone cannot tell you whether cooperation caused better survival.
 - Click **Living** in the upper-left overview to see names, health and current actions. Select a row to inspect and follow that character. Click **Dead** to see names and causes of death, most recent first. Both lists temporarily pause playback.
 - **Event log** temporarily pauses playback for filtering by event type, name or text such as `#07`. The browser remembers the last event type and search text across reloads. Use **Clear** to reset both. Choose **Death** to see when each character died.
-- **Download TXT** saves all matching events in chronological order, including older pages. Clear the filters to download the full run. The UTF-8 file starts with metadata lines prefixed by `#` for the seed, configuration, filters and initial roster. The following tab-separated table includes ticks, seconds, day, time, category, participant IDs, names, sexes and event text. Export before restarting or reloading. A timestamp includes the simulated clock and tick. The clock starts at 08:00 and advances one day per 240 simulation seconds. Time of day is informational.
-- **Settings** or the seed button opens the configuration. **Apply & restart** clears the run. **Defaults** and **Random seed** edit the form before applying. Runs live in memory. Reloading returns to defaults.
-- Choose **Settings → Scarcity → Apply & restart** to try 30 food plants, 0.3 new plants per second and two slots per resource. This preset leaves the seed and all other fields unchanged.
+- **Download TXT** saves all matching events in chronological order, including older pages. Clear the filters to download the full run. The UTF-8 file starts with metadata lines prefixed by `#` for the starting world, configuration, filters and initial roster. The following tab-separated table includes ticks, seconds, day, time, category, participant IDs, names, sexes and event text. Export before restarting or reloading. A timestamp includes the simulated clock and tick. The clock starts at 08:00 and advances one day per 240 simulation seconds. Time of day is informational.
+- In **Settings**, use **Shuffle world** to pick a different world number or enter one yourself. **Defaults** restores the original settings. **Apply & restart** clears the run and starts from the chosen setup. Runs live in memory. Reloading returns to defaults.
+- Choose **Settings → Scarcity → Apply & restart** to try 30 food plants, 0.3 new plants per second and two slots per resource. This preset leaves the world number and all other fields unchanged.
 - To see a character's foraging strategy, select them and turn on **Layers → Remembered places**. Large dashed gold circles show areas that previously had food. Small gold rings show individual plants the character remembers. **Decisions → Food areas** shows the estimated prospects for each patch before distance and risk are considered.
 
 ## Behavioral rules
 
-Each tick costs 0.1 simulation seconds. A seeded generator drives initialization, decisions, combat, resource growth and learning. The canvas interpolates between ticks using separate decorative randomness. Changing display layers, frame rate, speed or camera leaves the sequence of simulation states unchanged. A suspended tab drops wall-clock time beyond a half-second frame gap. Replay the same seed and configuration with the same code and JS engine to compare states at equal ticks.
+The world number seeds only the initial setup and appearance. Starting with the first decisions, the engine draws fresh randomness in small batches from Web Crypto (`crypto.getRandomValues`) for action scores, exploration, social interactions, combat, plant regrowth and learning. Small differences can accumulate as people meet, share resources and remember encounters. Reusing a world number and settings cannot replay an event history. Export the log before restarting if you want to compare runs.
+
+Each tick lasts 0.1 simulation seconds. The canvas interpolates between ticks using separate decorative randomness. Display layers, frame rate, speed and camera controls do not consume simulation randomness. A suspended tab drops wall-clock time beyond a half-second frame gap.
 
 ### Environment and needs
 
@@ -68,7 +70,7 @@ Trust, familiarity and personal fear range from 0 to 1. Affinity is signed from 
 
 Strength, experience, health, energy, fear, nearby willing help and bounded randomness determine combat power. Both parties spend energy and risk injury. Winners gain experience. A successful robbery transfers one unit if available. Victims may counterattack or escape. A fresh hostile action is interrupted if either participant is inside the marked sanctuary. Only the initiator loses everything carried, is expelled and gains discomfort and a learned aversion. A defensive counter inside the sanctuary does no damage and incurs no penalty.
 
-Experience nudges traits according to adaptability, the current trait, context and seeded variation. One adjustment is capped at 2.5 percentage points. Changes of at least five points since the last report generate a learning event. Adaptability itself is the individual learning coefficient.
+Experience nudges traits according to adaptability, the current trait, context and random variation. One adjustment is capped at 2.5 percentage points. Changes of at least five points since the last report generate a learning event. Adaptability itself is the individual learning coefficient.
 
 ## Configuration
 
@@ -76,7 +78,7 @@ Defaults live in `src/sim/model.ts`. Form bounds and units live in `src/view/det
 
 | Parameter | Default | Meaning |
 | --- | ---: | --- |
-| seed | 48291 | Unsigned 32-bit seed |
+| seed | 48291 | Starting world number, 0–4294967295 |
 | population | 50 | Initial living individuals, 1–150 |
 | width | 1500 | World units, also scales zones and height |
 | maxPlants | 68 | Upper bound on available plants |
@@ -123,7 +125,7 @@ npm run bench -- 976 4000
 npm run bench -- 48291 12000 --scarcity
 ```
 
-The tests exercise the headless engine, including deterministic replay, memory, safe-zone enforcement, river access, combat assistance, cooperation and long-run invariants. The benchmark accepts seed and tick count and prints observed actions, group sizes, population and event totals. It excludes rendering and browser costs. Outcomes vary with the seed and parameters.
+The tests exercise the headless engine, including matching starting conditions, diverging histories, memory, safe-zone enforcement, river access, combat assistance, cooperation and long-run invariants. The benchmark accepts a starting world number and tick count and prints observed actions, group sizes, population and event totals. It excludes rendering and browser costs. Repeat the same command to sample different outcomes from the same start.
 
 The last command runs the scarcity preset for 20 simulation minutes. After the first five minutes, the benchmark samples living characters once per second. Occupancy measures the fraction of those observations in the western quarter, its upper 33% (northwest), and east of the river centerline. The northwest is part of the western quarter.
 

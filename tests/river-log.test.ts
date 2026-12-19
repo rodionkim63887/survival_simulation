@@ -160,6 +160,6 @@ test('TXT exports preserve the full timeline, names after death, and selected fi
     ),
   )
   assert.ok(!text.includes('Entry 10000'))
-  assert.ok(text.includes('Seed: ' + w.config.seed))
+  assert.ok(text.includes('Starting world: ' + w.config.seed))
   assert.equal(eventLogText(createWorld(), createWorld().events).includes('Entry 10000'), false)
 })

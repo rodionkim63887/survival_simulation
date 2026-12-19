@@ -15,7 +15,7 @@ import { dryTarget, travelDistance } from './navigation.ts'
 import { type Sight, reliability, evidence, perceivedDanger } from './perception.ts'
 import { foodProspect } from './foraging.ts'
 
-// The chooser receives only personal state, observations and a seeded noise source.
+// The chooser receives only personal state, observations and a source of randomness.
 export function choose(a: Agent, s: Sight, r: () => number): Plan[] {
   const t = a.traits,
     options: Plan[] = []

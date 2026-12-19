@@ -9,7 +9,6 @@ import {
   Map as MapIcon,
   ChartNoAxesCombined,
   ScrollText,
-  Dices,
   Download,
   Settings2,
   Sun,
@@ -50,7 +49,6 @@ const icons = {
   map: MapIcon,
   chart: ChartNoAxesCombined,
   list: ScrollText,
-  dice: Dices,
   settings: Settings2,
   sun: Sun,
   up: ChevronUp,
@@ -176,7 +174,6 @@ function refresh() {
     groups(w).length,
   ]
   all('#totals b').forEach((el, i) => (el.textContent = String(stats[i])))
-  $('#seed b').textContent = String(w.config.seed)
   if (view.selected) inspect()
   view.draw()
   if (modal === 'Statistics' && (performance.now() - lastChart > 300 || !w.agents.length)) {
@@ -440,7 +437,7 @@ function open(name: 'Settings' | 'Statistics' | 'Event log' | 'Character' | Rost
     content.innerHTML = settings(w)
     footer.hidden = false
     footer.innerHTML =
-      '<button id="defaults">Defaults</button><button id="scarcity" title="30 plants, 0.3 new plants per second, 2 slots per resource">Scarcity</button><button id="randomize">Random seed</button><button class="primary" type="submit" form="config">Apply & restart</button>'
+      '<button id="defaults">Defaults</button><button id="scarcity" title="30 plants, 0.3 new plants per second, 2 slots per resource">Scarcity</button><button id="randomize">Shuffle world</button><button class="primary" type="submit" form="config">Apply & restart</button>'
     const form = $<HTMLFormElement>('form')
     click('#defaults', () => Object.entries(defaults).forEach(([k, v]) => (form[k].value = v)))
     click('#scarcity', () => Object.entries(scarcity).forEach(([k, v]) => (form[k].value = v)))
@@ -464,10 +461,6 @@ click('#events', () => open('Event log'))
 click('#living', () => open('Living'))
 click('#dead', () => open('Dead'))
 click('#settings', () => open('Settings'))
-click('#seed', () => {
-  open('Settings')
-  $<HTMLInputElement>('[name=seed]').select()
-})
 click('#world', () => {
   select()
   view.reset(true)

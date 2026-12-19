@@ -1,12 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { type Agent, type Action, type World, traits, learn, dist } from '../src/sim/model.ts'
+import {
+  type Agent,
+  type Action,
+  type World,
+  type Config,
+  random,
+  traits,
+  learn,
+  dist,
+} from '../src/sim/model.ts'
 import { createWorld, river, riverWidth, atWater, inSafe } from '../src/sim/world.ts'
 import { decide, collect, initialize, step } from '../src/sim/engine.ts'
 import { observe, relation, remember, reliability } from '../src/sim/perception.ts'
 import { interact, exchange, leave, transfer } from '../src/sim/social.ts'
 import { fight } from '../src/sim/combat.ts'
 import { sample, groups } from '../src/sim/stats.ts'
+
+function testWorld(options: Partial<Config> = {}) {
+  const w = createWorld(options)
+  w.rng = random(42)
+  return w
+}
 
 function run(w: World, n: number) {
   for (let i = 0; i < n; i++) step(w)
@@ -15,16 +30,37 @@ function plan(a: Agent, action: Action, b?: Agent) {
   a.plan = { action, score: 1, why: 'Test', other: b?.id, item: 'food' }
 }
 function pair() {
-  const w = createWorld({ population: 2, maxPlants: 0 })
+  const w = testWorld({ population: 2, maxPlants: 0 })
   const [a, b] = w.agents
   Object.assign(a, { x: 100, y: 100 })
   Object.assign(b, { x: 125, y: 100 })
   return { w, a, b }
 }
 
-test('seeded replay is identical independent of observer sampling and batching', () => {
-  const a = initialize(createWorld()),
-    b = initialize(createWorld())
+test('matching starts draw fresh randomness throughout play and develop different histories', (t) => {
+  let draw = random(1)
+  const source = t.mock.method(crypto, 'getRandomValues', (values: Uint32Array) => {
+    for (let i = 0; i < values.length; i++) values[i] = draw() * 4294967296
+    return values
+  })
+  const a = createWorld()
+  const b = createWorld(a.config)
+  assert.deepEqual(a.agents, b.agents)
+  assert.deepEqual(a.plants, b.plants)
+  assert.equal(source.mock.callCount(), 0)
+  initialize(a)
+  const initialCalls = source.mock.callCount()
+  assert.ok(initialCalls > 0)
+  run(a, 200)
+  assert.ok(source.mock.callCount() > initialCalls)
+  draw = random(2)
+  run(initialize(b), 200)
+  assert.notDeepEqual(a.events, b.events)
+})
+
+test('observer sampling and batching have no effect under controlled randomness', () => {
+  const a = initialize(testWorld()),
+    b = initialize(testWorld())
   run(a, 500)
   for (let i = 0; i < 50; i++) {
     run(b, 10)
@@ -34,7 +70,7 @@ test('seeded replay is identical independent of observer sampling and batching',
     { rng: rb, ...second } = b
   assert.deepEqual(first, second)
   assert.equal(ra(), rb())
-  assert.notDeepEqual(createWorld({ seed: 22 }).plants, createWorld().plants)
+  assert.notDeepEqual(testWorld({ seed: 22 }).plants, testWorld().plants)
 })
 test('perception ignores out-of-range plants and people, then remembers a lost sighting', () => {
   const { w, a, b } = pair()
@@ -77,7 +113,7 @@ test('trusted information carries more weight and secondhand reports decay', () 
   assert.ok(!b.memory.some((m) => m.kind === 'danger'))
 })
 test('plants are exclusive, regenerate at the configured rate, and obey the cap', () => {
-  const w = createWorld({ population: 1, maxPlants: 1, regrowth: 1 })
+  const w = testWorld({ population: 1, maxPlants: 1, regrowth: 1 })
   const a = w.agents[0]
   Object.assign(a, w.plants[0])
   a.bag.food = 0
@@ -103,7 +139,7 @@ test('unlimited river water still requires access and space', () => {
   assert.ok(!collect(w, a, 'water'))
 })
 test('a remembered bank just outside reach does not cause a repeated arrival loop', () => {
-  const w = createWorld({ population: 1 })
+  const w = testWorld({ population: 1 })
   const a = w.agents[0]
   a.y = 440
   a.x = river(w, a.y) + riverWidth(w, a.y) + 10.5
@@ -154,7 +190,7 @@ test('robbery costs energy and health, awards experience, and interrupts the vic
   assert.ok(w.events.some((e) => e.category === 'Theft'))
 })
 test('a nonlethal encounter can be reversed by a nearby willing partner', () => {
-  const w = createWorld({ population: 3, combatNoise: 0 })
+  const w = testWorld({ population: 3, combatNoise: 0 })
   const [a, b, c] = w.agents
   for (const p of [a, b, c]) Object.assign(p, { x: 100, y: 100, strength: 1, experience: 0, energy: 1 })
   b.strength = 0.8
@@ -223,7 +259,7 @@ test('death removes agents and connections permanently and records its cause', (
   assert.equal(sample(w).stats.Dead, 2)
 })
 test('long run stays bounded, with reciprocal ties, no invalid scores or resurrected IDs', () => {
-  const w = initialize(createWorld())
+  const w = initialize(testWorld())
   let ids = new Set(w.agents.map((a) => a.id))
   for (let i = 0; i < 160; i++) {
     run(w, 25)
@@ -253,7 +289,7 @@ test('long run stays bounded, with reciprocal ties, no invalid scores or resurre
   assert.ok(w.counts.cooperation > 0 && w.counts.attacks > 0)
 })
 test('a depleted individual prefers consumption and stays committed until it completes', () => {
-  const w = createWorld({ population: 1 })
+  const w = testWorld({ population: 1 })
   const a = w.agents[0]
   Object.assign(a, { food: 0, water: 1, energy: 1 })
   a.bag.food = 1
@@ -268,7 +304,7 @@ test('a depleted individual prefers consumption and stays committed until it com
   assert.equal(a.bag.food, 0)
 })
 test('rest inside a shelter accelerates health and energy recovery', () => {
-  const w = createWorld({ population: 2 })
+  const w = testWorld({ population: 2 })
   const [a, b] = w.agents
   Object.assign(a, w.shelters[0])
   Object.assign(b, { x: 100, y: 100 })
@@ -369,7 +405,7 @@ test('new urgent needs and broken partnerships interrupt an ongoing regroup', ()
 })
 
 test('well-fed individuals gather nearby plants until all food slots are full', () => {
-  const w = createWorld({ population: 1, capacity: 4, regrowth: 0 })
+  const w = testWorld({ population: 1, capacity: 4, regrowth: 0 })
   const a = w.agents[0]
   Object.assign(a, { x: 100, y: 100, food: 1, water: 1, energy: 1, bag: { food: 0, water: 4 } })
   w.plants = [120, 150, 180, 210, 240].map((x) => ({ x, y: 100 }))
@@ -381,7 +417,7 @@ test('well-fed individuals gather nearby plants until all food slots are full', 
   assert.ok(a.food > 0.9)
 })
 test('a hydrated individual refills at the river before leaving', () => {
-  const w = createWorld({ population: 1, capacity: 5, maxPlants: 0 })
+  const w = testWorld({ population: 1, capacity: 5, maxPlants: 0 })
   const a = w.agents[0]
   Object.assign(a, {
     x: river(w, 400) - riverWidth(w, 400) - 4,
@@ -398,7 +434,7 @@ test('a hydrated individual refills at the river before leaving', () => {
   assert.equal(a.bag.water, 5)
 })
 test('a longer or more costly trip increases urgency, while stored servings buy time', () => {
-  const w = createWorld({ population: 1, maxPlants: 0 })
+  const w = testWorld({ population: 1, maxPlants: 0 })
   const a = w.agents[0]
   Object.assign(a, { x: 300, y: 200, water: 0.76, food: 1, energy: 1, bag: { food: 3, water: 0 } })
   const score = () => {
@@ -414,7 +450,7 @@ test('a longer or more costly trip increases urgency, while stored servings buy 
   assert.ok(score() < faster)
 })
 test('an immediate survival need beats filling the last available slot', () => {
-  const w = createWorld({ population: 1, maxPlants: 0 })
+  const w = testWorld({ population: 1, maxPlants: 0 })
   const a = w.agents[0]
   Object.assign(a, {
     x: river(w, 400) - riverWidth(w, 400) - 4,
