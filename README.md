@@ -34,6 +34,8 @@ Open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.
 
 ## Behavioral rules
 
+See [How characters make decisions](docs/behavioral-model.md) for the scoring formulas, personality traits, fear and discomfort, social memory, combat experience and examples from simulation runs.
+
 The world number seeds only the initial setup and appearance. Starting with the first decisions, the engine draws fresh randomness in small batches from Web Crypto (`crypto.getRandomValues`) for action scores, exploration, social interactions, combat, plant regrowth and learning. Small differences can accumulate as people meet, share resources and remember encounters. Reusing a world number and settings cannot replay an event history. Export the log before restarting if you want to compare runs.
 
 Each tick lasts 0.1 simulation seconds. The canvas interpolates between ticks using separate decorative randomness. Display layers, frame rate, speed and camera controls do not consume simulation randomness. A suspended tab drops wall-clock time beyond a half-second frame gap.
